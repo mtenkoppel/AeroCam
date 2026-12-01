@@ -20,7 +20,7 @@ jobs:
         with:
           ref: ${{ matrix.variant == 'baseline' && 'bdc258d9862857c934021f0708c6cd58844196fe' || github.sha }}
           path: subject
-      - uses: actions/setup-java@v4
+      - uses: actions/setup-java@v6
         with:
           distribution: temurin
           java-version: '17'
