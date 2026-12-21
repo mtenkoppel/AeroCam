@@ -1,0 +1,19 @@
+<resources>
+    <string name="consent_privacy">Datenschutz</string>
+    <string name="consent_policy">AeroCam steuert deine Kamera über Bluetooth Low Energy (BLE). Der Entwickler erhält keine Nutzungs- oder Fahrtdaten.\n\n**Auf deinem Karoo**\nAeroCam speichert Einstellungen, Einrichtungsfortschritt und Entscheidungen sowie Kopplungsdaten für die automatische Verbindung. Wenn du die Kamera entfernst, werden die Kopplungsdaten gelöscht. Das Löschen der App-Daten entfernt Einstellungen und Entscheidungen.\n\n**Automatisierung**\nAktuelle Sensorwerte wie Geschwindigkeit oder Herzfrequenz können deine Aktionen auslösen. AeroCam speichert keinen Verlauf der Messwerte.\n\n**Optionales GPS**\nDu kannst beim Filmen GPS-Daten an die Kamera senden und die Übertragung jederzeit abschalten. Bereits aufgenommene Videos können Standortdaten enthalten.</string>
+    <string name="consent_accept">Datenschutz akzeptieren</string>
+    <string name="consent_safety">Fahre sicher und nimm Rücksicht</string>
+    <string name="consent_ride">AeroCam wurde mit Sorgfalt entwickelt. Nutzung auf eigene Gefahr.\n**Achte auf die Straße.** Befestige die Kamera vor der Fahrt sicher. Halte an einem sicheren Ort an, bevor du Einstellungen änderst.\n**Die Fahrt geht vor.** Fehler können automatische Aufnahmen unerwartet starten oder stoppen. Konzentriere dich auf die Fahrt. Prüfe die Kamera erst nach einem sicheren Halt.\n**Respektiere die Privatsphäre anderer.** Beachte die örtlichen Regeln zum Filmen und Teilen von Videos mit erkennbaren Personen.</string>
+    <string name="consent_understand">Verstanden</string>
+    <string name="consent_gps">GPS-Streaming</string>
+    <string name="consent_sharing">Genaue Position, Höhe, Bewegung und Zeit über Bluetooth für Videoeinblendungen an die DJI-Kamera senden? AeroCam sendet nur während der Videoaufnahme. Videos können deine Route zeigen. Ausschalten beendet die Übertragung. Vorhandene Dateien bleiben auf der Kamera.</string>
+    <string name="consent_allow">GPS-Freigabe erlauben</string>
+    <string name="consent_withdraw_policy">Zustimmung widerrufen</string>
+    <string name="consent_withdraw_safety">Bestätigung zurücknehmen</string>
+    <string name="consent_off">Ausschalten und widerrufen</string>
+    <string name="consent_keep_off">GPS ausgeschaltet lassen</string>
+    <string name="consent_decline">Ablehnen</string>
+    <string name="consent_required">Prüfe zuerst Datenschutz und Sicherheit in den Einstellungen.</string>
+    <string name="consent_next">GPS startet beim nächsten Video.</string>
+    <string name="consent_failed">Auswahl konnte nicht gespeichert werden. Versuche es erneut.</string>
+</resources>

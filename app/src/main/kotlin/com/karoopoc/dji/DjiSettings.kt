@@ -49,6 +49,12 @@ object DjiSettings {
             .getOrElse { if (prefs.getBoolean(KEY_AUTO_START_RECORDING, false)) AutomationMode.RECORDING else AutomationMode.HIGHLIGHTS }
     }
     const val PREFERENCES_NAME = "dji_osmo_poc"
+    internal const val KEY_CAMERA_ADDRESS = "camera_address"
+    internal const val KEY_PROTOCOL_CONNECTED_ONCE = "protocol_connected_once"
+
+    /** A scan candidate alone is not a pairing. This also works before the service starts. */
+    internal fun hasPairedCamera(prefs: android.content.SharedPreferences): Boolean =
+        prefs.getBoolean(KEY_PROTOCOL_CONNECTED_ONCE, false) && prefs.getString(KEY_CAMERA_ADDRESS, null) != null
 
     const val KEY_AUTO_HIGHLIGHTS_ENABLED = "auto_highlights_enabled"
     const val KEY_HIGHLIGHT_COOLDOWN_SECONDS = "highlight_cooldown_seconds"
@@ -174,7 +180,7 @@ object DjiSettings {
                 val install = appContext.packageManager.getPackageInfo(appContext.packageName, 0)
                 val existingInstall = install.lastUpdateTime > install.firstInstallTime ||
                     prefs.contains("onboarding_completed_v1") || prefs.contains("onboarding_draft_v1") ||
-                    prefs.getBoolean("protocol_connected_once", false)
+                    prefs.getBoolean(KEY_PROTOCOL_CONNECTED_ONCE, false)
                 editor.putBoolean(KEY_RIDE_BOOKMARKS, existingInstall)
             }
             editor.putBoolean(KEY_RIDE_MARKER_DEFAULT_MIGRATED, true).apply()

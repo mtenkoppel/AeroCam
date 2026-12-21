@@ -1,0 +1,19 @@
+<resources>
+    <string name="consent_privacy">Política de privacidad</string>
+    <string name="consent_policy">AeroCam controla tu cámara mediante Bluetooth Low Energy (BLE). No envía datos de uso ni de tus salidas al desarrollador.\n\n**En tu Karoo**\nAeroCam guarda los ajustes, el progreso de configuración, tus decisiones y los datos de vinculación para reconectarse automáticamente. Olvidar la cámara borra la vinculación. Borrar los datos de la app elimina tus ajustes y decisiones.\n\n**Automatización**\nLas lecturas en directo, como la velocidad o la frecuencia cardíaca, pueden activar las acciones que configures. AeroCam no guarda un historial de estas lecturas.\n\n**GPS opcional**\nPuedes enviar datos GPS a la cámara al grabar vídeo y desactivarlos cuando quieras. Los vídeos anteriores pueden conservar tu ubicación.</string>
+    <string name="consent_accept">Aceptar la política de privacidad</string>
+    <string name="consent_safety">Circula con seguridad y respeta a los demás</string>
+    <string name="consent_ride">AeroCam se ha desarrollado con cuidado. Úsala bajo tu responsabilidad.\n**Mira la carretera.** Fija bien la cámara antes de salir. Detente en un lugar seguro antes de cambiar ajustes.\n**Tu seguridad es lo primero.** Un fallo puede iniciar o detener una grabación automática de forma inesperada. Mantén la atención y revisa la cámara solo tras parar en un lugar seguro.\n**Respeta la privacidad de los demás.** Consulta las normas locales antes de grabar a otras personas o compartir vídeos donde se las pueda identificar.</string>
+    <string name="consent_understand">Entendido</string>
+    <string name="consent_gps">Transmisión GPS</string>
+    <string name="consent_sharing">¿Enviar posición precisa, altitud, movimiento y hora por Bluetooth a la cámara DJI para superponer datos en el vídeo? Solo se envían mientras grabas vídeo. Los vídeos pueden revelar tu ruta. Desactiva el envío en Ajustes. Los archivos existentes se conservan en la cámara.</string>
+    <string name="consent_allow">Permitir el envío de GPS</string>
+    <string name="consent_withdraw_policy">Retirar aceptación</string>
+    <string name="consent_withdraw_safety">Retirar confirmación</string>
+    <string name="consent_off">Desactivar y retirar</string>
+    <string name="consent_keep_off">Mantener GPS desactivado</string>
+    <string name="consent_decline">Rechazar</string>
+    <string name="consent_required">Primero revisa la privacidad y la seguridad en Ajustes.</string>
+    <string name="consent_next">El envío de GPS empezará en el próximo vídeo.</string>
+    <string name="consent_failed">No se pudo guardar tu elección. Inténtalo de nuevo.</string>
+</resources>

@@ -17,12 +17,16 @@ automatic reconnection, and a configurable keep-awake mode.
 [Installation steps](#install-on-your-karoo) · [Screenshots](#screenshots) ·
 [Compatibility](#compatibility)
 
+## New in 1.3
+
+**Open AeroCam after updating and before your next ride.** Review the safety and privacy notices to resume camera controls and automation. GPS streaming is off by default, even if you used it before. Enable it in Settings for location overlays on new video recordings.
+
+To read release notes offline, open **Help → What’s new**.
+
 ## New in 1.2
 
 Start or stop video with the Karoo’s lap button, ideal when you’re wearing winter
 gloves. Enable **Hardware Control** in Settings. It’s off by default.
-
-[Download AeroCam 1.2.0](https://github.com/mtenkoppel/AeroCam/releases/tag/v1.2.0). Install over the existing app to keep pairing and settings.
 
 ## New in 1.1
 
@@ -119,8 +123,15 @@ Choose your automation mode and add triggers during setup or later in Settings.
   confirmation.
 - Enable **Hardware Control** in Settings to start or stop video with the
   Karoo’s lap button. Ideal when you’re wearing winter gloves.
-- **GPS telemetry:** Stream live Karoo position, altitude, and movement data to
-  the camera so supported DJI recordings contain telemetry for later overlays.
+- **GPS streaming:** Off by default. Review Privacy & safety, then enable GPS
+  streaming during setup or in Settings to send position, altitude, movement and time to the
+  camera during video recording. Enabling partway through a video waits for
+  the next recording. A reconnect also waits for a new recording. Switch it
+  off at any time without stopping the video. Existing footage may contain
+  your route. Remove GPS metadata before sharing and check the exported file.
+- **Privacy & safety:** Review either choice in Settings. Confirming withdrawal
+  resets all AeroCam settings, forgets the paired camera and disables GPS.
+  It does not stop a video in progress. Stop it on the camera itself.
 - **Highlights:** Add DJI highlight markers while recording, making interesting
   moments easier to find during editing.
 - **Automatic reconnection:** AeroCam remembers the paired camera and searches
@@ -227,13 +238,30 @@ Pairing is required only once:
 1. Turn on the camera.
 2. On the camera, open **Settings > Bluetooth Remote Controller** and leave that
    screen open.
-3. Open AeroCam on the Karoo and press **Search**.
-4. Accept the connection and security code shown on the camera.
+3. Press **Search** in AeroCam and grant the requested Bluetooth discovery
+   permission. Older Android versions may call this location permission.
+4. Confirm the pairing code on the camera. On **Connected**, press **Continue**.
+5. Review safety and privacy separately. **Details** opens the full policy.
+   Declining either step disconnects and forgets the camera, then returns to
+   Search. Existing settings are preserved.
+6. Start the optional guide or skip it. The GPS choice comes before automation.
+   **Disable** continues setup without sharing GPS.
+
+When updating with an existing pairing, AeroCam asks for missing or outdated
+required choices without asking you to pair again. Declining forgets the camera.
+GPS stays off until you enable it. Forgetting the camera clears the setup
+progress and choices for the next pairing.
+
+AeroCam keeps the latest decision for each notice in app storage excluded from
+Android backup, including the version, language and device time. This records a
+local choice. Device time can change, and the record cannot establish who tapped
+a button or whether they read the notice. Clearing app data removes the records.
 
 AeroCam stores the paired camera and will try to reconnect automatically when
 the camera is available. After first pairing, an optional guide walks through
-camera settings, ride triggers and widgets. Replay it with **Camera setup guide**
-in Settings or Help.
+camera settings, ride triggers and widgets. Replay it with **Settings > Advanced
+settings > Restart onboarding**. AeroCam remembers one camera at a time.
+**Forget paired device** returns you to Search and keeps other settings.
 
 ### Set Up Prevent standby
 

@@ -46,6 +46,8 @@ class RideReplayTest {
         val photoInterval = config.optInt("photoIntervalSeconds", 120)
         val context = RuntimeEnvironment.getApplication()
         DjiSettings.resetAll(context)
+        com.karoopoc.consent.AeroCamConsent.decide(context, com.karoopoc.consent.Notice.SAFETY, true)
+        com.karoopoc.consent.AeroCamConsent.decide(context, com.karoopoc.consent.Notice.PRIVACY, true)
         val prefs = DjiSettings.preferences(context).edit()
             .putString("camera_address", "00:00:00:00:00:00").putBoolean("protocol_connected_once", true)
             .putString(DjiSettings.KEY_AUTOMATION_MODE, mode.name)

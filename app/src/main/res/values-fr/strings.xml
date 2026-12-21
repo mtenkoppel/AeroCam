@@ -25,7 +25,7 @@
     <string name="help_auto_highlights_summary">Marquez automatiquement les moments intéressants d’un enregistrement.</string>
     <string name="help_tips">Conseils et astuces</string>
     <string name="help_tips_summary">Une courte liste pour une sortie plus fluide.</string>
-    <string name="pairing_subtitle">Contrôlez une caméra DJI Osmo depuis votre Karoo.</string>
+    <string name="pairing_subtitle">Contrôlez votre caméra DJI Osmo depuis votre Karoo.</string>
     <string name="pairing_search">Rechercher</string>
     <string name="pairing_searching">Recherche…</string>
     <string name="pairing_found">Trouvée</string>

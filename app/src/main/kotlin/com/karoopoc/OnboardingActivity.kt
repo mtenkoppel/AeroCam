@@ -1,5 +1,8 @@
 package com.karoopoc
 
+import com.karoopoc.consent.AeroCamConsent
+import com.karoopoc.consent.ConsentActivity
+import com.karoopoc.consent.Notice
 import android.app.Activity
 import android.app.AlertDialog
 import android.content.Intent
@@ -144,15 +147,62 @@ class OnboardingActivity : Activity() {
     private fun go(next: Page) { history.add(page); page = next; persist(); render() }
     @Deprecated("Uses Activity's platform back callback on supported Android versions")
     override fun onBackPressed() {
+        if (page == Page.PAIRED && !AeroCamConsent.requiredAccepted(this)) {
+            abandonPairing()
+            return
+        }
         if (history.isEmpty()) { complete(); return }
         val previous = history.removeAt(history.lastIndex)
+        val revisitGps = page == Page.AUTOMATION && (previous == Page.SKIPPED || previous == Page.RIDE) &&
+            AeroCamConsent.requiredAccepted(this)
         // Returning to camera editing suspends pulses through the existing API.
         if (previous == Page.CAMERA || previous == Page.STANDBY) DjiCameraController.setKeepAwake(this, false)
         page = previous; persist(); render()
+        if (revisitGps) review(Notice.GPS)
     }
+    private fun review(notice: Notice) {
+        startActivityForResult(ConsentActivity.setupIntent(this, notice), REVIEW + notice.ordinal)
+    }
+
+    override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
+        super.onActivityResult(requestCode, resultCode, data)
+        val notice = Notice.entries.getOrNull(requestCode - REVIEW) ?: return
+        if (notice == Notice.GPS) {
+            // Both choices advance. Back leaves the rider on the previous guide page.
+            if (resultCode == RESULT_OK || resultCode == ConsentActivity.RESULT_DECLINED) {
+                if (AeroCamConsent.requiredAccepted(this)) go(Page.AUTOMATION)
+            }
+            return
+        }
+        when {
+            resultCode == ConsentActivity.RESULT_DECLINED -> abandonPairing()
+            resultCode == RESULT_CANCELED && notice == Notice.PRIVACY -> review(Notice.SAFETY)
+            resultCode != RESULT_OK || !AeroCamConsent.accepted(this, notice) -> return
+            notice == Notice.SAFETY -> review(Notice.PRIVACY)
+            AeroCamConsent.requiredAccepted(this) -> {
+                history.clear()
+                page = Page.WELCOME
+                persist()
+                render()
+            }
+        }
+    }
+
+    private fun abandonPairing() {
+        forgetAndPair(this)
+        finish()
+    }
+
+    private fun offerGps() {
+        if (AeroCamConsent.requiredAccepted(this)) review(Notice.GPS)
+        else if (!DjiSettings.hasPairedCamera(DjiSettings.preferences(this))) go(Page.AUTOMATION)
+        else review(Notice.SAFETY)
+    }
+
     private fun complete() {
         DjiSettings.preferences(this).edit().remove(DRAFT).putBoolean(DONE, true).apply()
         DjiWidgetController.refresh()
+        if (isTaskRoot) startActivity(Intent(this, MainActivity::class.java))
         setResult(RESULT_OK)
         finish()
     }
@@ -211,7 +261,9 @@ class OnboardingActivity : Activity() {
             Page.PAIRED -> {
                 art(R.drawable.ic_widget_check, 108, true)
                 title(R.string.pairing_connected); paragraph(R.string.ob_paired)
-                action(R.string.ob_continue) { go(Page.WELCOME) }
+                action(R.string.ob_continue) {
+                    if (AeroCamConsent.requiredAccepted(this)) go(Page.WELCOME) else review(Notice.SAFETY)
+                }
             }
             Page.WELCOME -> {
                 title(R.string.ob_welcome); paragraph(R.string.ob_intro)
@@ -256,12 +308,12 @@ class OnboardingActivity : Activity() {
                 heading(getString(R.string.ob_lock)); paragraph(R.string.ob_lock_body)
                 art(R.drawable.dji_lock_menu, 130, tint = false); paragraph(R.string.ob_lock_tip, true)
                 heading(getString(R.string.ob_prevents)); paragraph(R.string.ob_controls)
-                action(R.string.ob_next) { go(Page.AUTOMATION) }
+                action(R.string.ob_next) { offerGps() }
             }
             Page.SKIPPED -> {
                 title(R.string.ob_later); art(R.drawable.ic_coffee, 72)
                 paragraph(R.string.ob_later_body); paragraph(R.string.ob_later_faq)
-                action(R.string.ob_next) { go(Page.AUTOMATION) }
+                action(R.string.ob_next) { offerGps() }
             }
             Page.AUTOMATION -> renderAutomationChoice()
             Page.TRIGGERS -> renderTriggers()
@@ -523,9 +575,7 @@ class OnboardingActivity : Activity() {
                 .setTitle(R.string.ob_restart_pairing_title)
                 .setMessage(R.string.ob_restart_pairing_message)
                 .setPositiveButton(R.string.ob_pair_again) { _, _ ->
-                    DjiSettings.preferences(activity).edit().remove(DRAFT).apply()
-                    DjiCameraController.forget(activity)
-                    SetupActivity.open(activity)
+                    forgetAndPair(activity)
                 }
                 .setNeutralButton(R.string.ob_skip_pairing) { _, _ ->
                     DjiSettings.preferences(activity).edit().remove(DRAFT).apply()
@@ -534,6 +584,17 @@ class OnboardingActivity : Activity() {
                 .setNegativeButton(android.R.string.cancel, null)
                 .show()
         }
+        private const val REVIEW = 3300
+
+        fun forgetAndPair(activity: Activity) {
+            AeroCamConsent.forgetPairing(activity)
+            // Forget immediately, even when dispatch to the camera service is delayed.
+            com.karoopoc.dji.DjiOsmoBleClient.clearPairing(DjiSettings.preferences(activity))
+            DjiSettings.preferences(activity).edit().remove(DRAFT).remove(DONE).apply()
+            DjiCameraController.forget(activity)
+            SetupActivity.open(activity, afterForget = true)
+        }
+
         const val DRAFT = "onboarding_draft_v1"
         const val DONE = "onboarding_completed_v1"
         fun canResume(context: Context, connected: Boolean): Boolean {

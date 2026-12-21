@@ -1,5 +1,9 @@
-# GPS-Telemetrie
+# GPS-Streaming
 
-Solange die Kamera verbunden ist, sendet AeroCam aktuelle GPS-Telemetriedaten vom Karoo. Die Kamera kann unterstützte Daten zusammen mit dem Video speichern, damit du sie für DJI-Telemetrieeinblendungen und kompatible Schnittprogramme verwenden kannst.
+GPS-Daten vom Karoo nur während der Videoaufnahme an die Kamera senden.
 
-Welche Einblendungen verfügbar sind, hängt von der Kamera, ihrer Firmware und der verwendeten Schnittsoftware ab.
+Deine Kamera kann deinen Standort für GPS-Einblendungen im Video speichern. Du kannst das Streaming jederzeit ausschalten.
+
+AeroCam speichert den GPS-Datenstrom nicht und gibt ihn nicht an den Entwickler weiter.
+
+Eingebettete GPS-Daten können deine Route verraten. Entferne sie vor dem Teilen beim Export in einem Videoschnittprogramm. Prüfe danach, ob die exportierte Datei frei von GPS-Daten ist.

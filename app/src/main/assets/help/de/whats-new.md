@@ -1,5 +1,9 @@
 # Was ist neu?
 
+## 1.3.0
+
+Lies vor der nächsten Fahrt die Sicherheits- und Datenschutzhinweise. GPS-Streaming ist standardmäßig aus und lässt sich für Videos in den Einstellungen aktivieren.
+
 ## 1.2.0
 
 Mit der Rundentaste des Karoo Videos starten und stoppen. Standardmäßig aus.

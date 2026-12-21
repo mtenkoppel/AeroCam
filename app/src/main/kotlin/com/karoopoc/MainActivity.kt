@@ -1,8 +1,13 @@
 package com.karoopoc
 
+import com.karoopoc.consent.AeroCamConsent
+import com.karoopoc.consent.ConsentActivity
+import com.karoopoc.consent.Notice
+import com.karoopoc.dji.DjiSettings
 import android.Manifest
 import android.app.Activity
 import android.content.Context
+import android.content.Intent
 import android.app.AlertDialog
 import android.content.pm.PackageManager
 import android.os.Build
@@ -22,8 +27,6 @@ import android.widget.*
 import com.karoopoc.dji.CameraConnectionState
 import com.karoopoc.dji.DjiCameraController
 import com.karoopoc.dji.DjiCameraState
-import com.karoopoc.dji.DjiSettings
-import com.karoopoc.widget.DjiWidgetController
 
 class MainActivity : Activity() {
     private enum class AppTab { SETTINGS, STATUS, HELP }
@@ -32,6 +35,7 @@ class MainActivity : Activity() {
     private var activeTab = AppTab.SETTINGS
     private var cancelObservation: (() -> Unit)? = null
     private lateinit var ui: SettingsViews
+    private lateinit var privacy: PrivacySettings
     private lateinit var statusMessageValue: TextView
     private lateinit var batteryValue: TextView
     private lateinit var standbyValue: TextView
@@ -52,10 +56,37 @@ class MainActivity : Activity() {
         window.requestFeature(Window.FEATURE_CONTENT_TRANSITIONS)
         super.onCreate(savedInstanceState)
         ui = SettingsViews(this)
+        privacy = PrivacySettings(ui)
         activeTab = savedInstanceState?.getString("tab")?.let { name -> AppTab.entries.find { it.name == name } } ?: AppTab.SETTINGS
         setContentView(KarooNavigation.wrap(this, createDashboard()))
         selectTab(activeTab)
-        if (requestBlePermissions()) observeCamera()
+        if (savedInstanceState == null) routeLaunch()
+    }
+
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        routeLaunch()
+    }
+
+    private fun routeLaunch() {
+        val prefs = DjiSettings.preferences(this)
+        when {
+            !DjiSettings.hasPairedCamera(prefs) -> startActivity(Intent(this, SetupActivity::class.java))
+            // A paired upgrade may have no decisions. Never claim a live connection here.
+            !AeroCamConsent.requiredAccepted(this) -> {
+                val missing = if (!AeroCamConsent.accepted(this, Notice.SAFETY)) Notice.SAFETY else Notice.PRIVACY
+                startActivityForResult(ConsentActivity.setupIntent(this, missing), REVIEW_UPGRADE)
+            }
+            !prefs.getBoolean(OnboardingActivity.DONE, false) &&
+                prefs.contains(OnboardingActivity.DRAFT) -> {
+                // A cold start has no live pairing result. Resume past the checkmark.
+                if (!OnboardingActivity.canResume(this, connected = false)) {
+                    prefs.edit().remove(OnboardingActivity.DRAFT).apply()
+                }
+                startActivity(Intent(this, OnboardingActivity::class.java).putExtra("replay", true))
+            }
+            requestBlePermissions() -> observeCamera()
+        }
     }
 
     // Root tabs are peers, not Back destinations; singleTask prevents duplicate dashboard instances.
@@ -67,6 +98,10 @@ class MainActivity : Activity() {
     override fun onResume() {
         super.onResume()
         if (::ui.isInitialized) {
+            // Setup may have obtained permission while this dashboard was stopped.
+            if (cancelObservation == null && AeroCamConsent.requiredAccepted(this) &&
+                missingBlePermissions().isEmpty()
+            ) observeCamera()
             ui.refresh()
             render(DjiCameraController.state())
         }
@@ -79,8 +114,20 @@ class MainActivity : Activity() {
     }
 
     override fun onDestroy() {
+        privacy.destroy()
         cancelObservation?.invoke()
         super.onDestroy()
+    }
+
+    override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
+        super.onActivityResult(requestCode, resultCode, data)
+        if (requestCode == REVIEW_UPGRADE) {
+            when (resultCode) {
+                ConsentActivity.RESULT_DECLINED -> OnboardingActivity.forgetAndPair(this)
+                RESULT_OK -> routeLaunch()
+                else -> finish()
+            }
+        } else privacy.result(requestCode, resultCode)
     }
 
     override fun onRequestPermissionsResult(requestCode: Int, permissions: Array<out String>, grantResults: IntArray) {
@@ -140,9 +187,11 @@ class MainActivity : Activity() {
         val content = pageContent()
         ui.standby(content)
         ui.automation(content)
+        privacy.gps(content)
         ui.hardwareControl(content)
         ui.alerts(content)
         ui.style(content)
+        privacy.review(content)
         val advanced = ui.group(content, getString(R.string.advanced_settings))
         ui.cooldown(advanced)
         ui.standbyTime(advanced)
@@ -154,7 +203,7 @@ class MainActivity : Activity() {
                 .setTitle(R.string.forget_dji_device)
                 .setMessage(R.string.forget_confirmation)
                 .setNegativeButton(android.R.string.cancel, null)
-                .setPositiveButton(R.string.forget_dji_device) { _, _ -> DjiCameraController.forget(this) }
+                .setPositiveButton(R.string.forget_dji_device) { _, _ -> OnboardingActivity.forgetAndPair(this) }
                 .show()
         }
         advanced.addView(connectButton, ui.fullWidthParams())
@@ -238,6 +287,7 @@ class MainActivity : Activity() {
 
     private fun render(state: DjiCameraState) {
         if (!::statusMessageValue.isInitialized) return
+        privacy.refresh(state)
         statusMessageValue.text = if (hasBlePermission) state.lastMessage else getString(R.string.ble_permissions_denied)
         batteryValue.text = state.batteryPercent?.let { "$it%" } ?: "–"
         standbyValue.text = when {
@@ -276,10 +326,14 @@ class MainActivity : Activity() {
         return remainingSeconds?.let { getString(R.string.storage_with_video_minutes, capacity, it / 60) } ?: capacity
     }
 
-    private fun requestBlePermissions(): Boolean {
+    private fun missingBlePermissions(): List<String> {
         val required = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) arrayOf(Manifest.permission.BLUETOOTH_SCAN, Manifest.permission.BLUETOOTH_CONNECT)
         else arrayOf(Manifest.permission.ACCESS_FINE_LOCATION)
-        val missing = required.filter { checkSelfPermission(it) != PackageManager.PERMISSION_GRANTED }
+        return required.filter { checkSelfPermission(it) != PackageManager.PERMISSION_GRANTED }
+    }
+
+    private fun requestBlePermissions(): Boolean {
+        val missing = missingBlePermissions()
         hasBlePermission = missing.isEmpty()
         if (missing.isNotEmpty()) requestPermissions(missing.toTypedArray(), BLE_PERMISSION_REQUEST)
         return hasBlePermission
@@ -291,12 +345,12 @@ class MainActivity : Activity() {
             .setMessage(R.string.reset_all_settings_confirmation)
             .setNegativeButton(android.R.string.cancel, null)
             .setPositiveButton(R.string.reset_all_settings) { _, _ ->
-                DjiSettings.resetAll(this)
-                DjiCameraController.forget(this)
-                DjiWidgetController.refresh()
-                recreate()
+                privacy.reset()
             }.show()
     }
 
-    companion object { private const val BLE_PERMISSION_REQUEST = 1001 }
+    companion object {
+        private const val BLE_PERMISSION_REQUEST = 1001
+        private const val REVIEW_UPGRADE = 1003
+    }
 }

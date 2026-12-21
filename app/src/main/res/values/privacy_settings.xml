@@ -1,0 +1,14 @@
+<resources>
+    <string name="gps_enable">Enable GPS streaming</string>
+    <string name="gps_summary">Send GPS data from your Karoo to your camera only while recording video.</string>
+    <string name="privacy_safety">Privacy &amp; safety</string>
+    <string name="safety_ack">Safety acknowledgement</string>
+    <string name="review_needed">Review required</string>
+    <string name="policy_accepted">Accepted</string>
+    <string name="safety_acknowledged">Acknowledged</string>
+    <string name="withdraw_title">Do you want to withdraw?</string>
+    <string name="withdraw_reset">You can withdraw at any time. This will reset all AeroCam settings, forget your paired camera and turn off GPS streaming. This can’t be undone.</string>
+    <string name="withdraw_recording">Your camera is still recording. Withdrawing will disconnect AeroCam. Stop recording on the camera itself.</string>
+    <string name="withdraw_sure">Are you sure?</string>
+    <string name="withdraw_action">Withdraw</string>
+</resources>

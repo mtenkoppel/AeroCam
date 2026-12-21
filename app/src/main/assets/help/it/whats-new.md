@@ -1,5 +1,9 @@
 # Novità
 
+## 1.3.0
+
+Leggi le informazioni su sicurezza e privacy prima della prossima uscita. La trasmissione GPS è disattivata per impostazione predefinita e puoi attivarla nelle impostazioni per i video.
+
 ## 1.2.0
 
 Avvia o ferma il video con il pulsante giro del Karoo. Funzione disattivata per impostazione predefinita.

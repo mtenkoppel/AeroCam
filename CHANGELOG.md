@@ -5,7 +5,11 @@ the matching version heading when preparing a release.
 
 ## [Unreleased]
 
-- Open Help → What’s new to read a short release history offline in all six languages.
+## [1.3.0] - 2026-12-21
+
+Open AeroCam before your next ride to review safety and privacy. GPS streaming is off by default. You can enable it in Settings.
+
+<!-- karoo-release-notes: Open AeroCam before your next ride to review safety and privacy. GPS streaming is off by default. You can enable it in Settings. -->
 
 ## [1.2.0] - 2026-11-15
 

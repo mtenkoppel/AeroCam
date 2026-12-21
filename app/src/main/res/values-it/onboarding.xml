@@ -2,7 +2,7 @@
 <resources>
     <string name="ob_back">Indietro</string>
     <string name="ob_continue">Continua</string>
-    <string name="ob_paired">La tua DJI è associata ad AeroCam. Da ora AeroCam può riconnettersi automaticamente.</string>
+    <string name="ob_paired">La tua videocamera DJI è connessa ad AeroCam.</string>
     <string name="ob_welcome">Meno preparativi.\nPiù pedalate.</string>
     <string name="ob_intro">Dedica un momento a configurare la DJI per usarla durante l’uscita.</string>
     <string name="ob_skip">Salta</string>

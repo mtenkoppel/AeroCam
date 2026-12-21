@@ -2,7 +2,7 @@
 <resources>
     <string name="ob_back">Voltar</string>
     <string name="ob_continue">Continuar</string>
-    <string name="ob_paired">A tua câmara DJI está emparelhada com o AeroCam. Agora, o AeroCam pode voltar a ligar-se automaticamente.</string>
+    <string name="ob_paired">A tua câmara DJI está ligada ao AeroCam.</string>
     <string name="ob_welcome">Menos ajustes.\nMais pedaladas.</string>
     <string name="ob_intro">Dedica um momento a configurar a tua câmara DJI para a próxima volta.</string>
     <string name="ob_skip">Ignorar</string>

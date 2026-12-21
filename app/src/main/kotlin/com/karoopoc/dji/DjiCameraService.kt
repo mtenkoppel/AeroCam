@@ -11,9 +11,11 @@ import android.os.Build
 import android.os.Handler
 import android.os.IBinder
 import android.os.Looper
+import android.os.RemoteException
 import android.os.SystemClock
 import android.util.Log
 import com.karoopoc.MainActivity
+import com.karoopoc.consent.AeroCamConsent
 import com.karoopoc.R
 import io.hammerhead.karooext.KarooSystemService
 import io.hammerhead.karooext.models.ReleaseBluetooth
@@ -133,25 +135,6 @@ object DjiCameraController {
         )
     }
 
-    fun updateGpsTelemetry(context: Context, telemetry: DjiGpsTelemetry) {
-        dispatch(
-            context,
-            DjiCameraService.ACTION_GPS_UPDATED,
-            extras = {
-                putExtra(DjiCameraService.EXTRA_GPS_LATITUDE, telemetry.latitude)
-                putExtra(DjiCameraService.EXTRA_GPS_LONGITUDE, telemetry.longitude)
-                putExtra(DjiCameraService.EXTRA_GPS_ALTITUDE, telemetry.altitudeMeters)
-                putExtra(DjiCameraService.EXTRA_GPS_SPEED_NORTH, telemetry.speedNorthMetersPerSecond)
-                putExtra(DjiCameraService.EXTRA_GPS_SPEED_EAST, telemetry.speedEastMetersPerSecond)
-                putExtra(DjiCameraService.EXTRA_GPS_SPEED_DOWN, telemetry.speedDownMetersPerSecond)
-                putExtra(DjiCameraService.EXTRA_GPS_VERTICAL_ACCURACY, telemetry.verticalAccuracyMeters)
-                putExtra(DjiCameraService.EXTRA_GPS_HORIZONTAL_ACCURACY, telemetry.horizontalAccuracyMeters)
-                putExtra(DjiCameraService.EXTRA_GPS_SPEED_ACCURACY, telemetry.speedAccuracyMetersPerSecond)
-                putExtra(DjiCameraService.EXTRA_GPS_SATELLITES, telemetry.satelliteCount)
-            },
-        )
-    }
-
     fun setKeepAwakeInterval(context: Context, seconds: Int) {
         val value = seconds.coerceIn(
             DjiOsmoBleClient.MIN_KEEP_AWAKE_INTERVAL_SECONDS,
@@ -219,6 +202,7 @@ object DjiCameraController {
 }
 
 class DjiCameraService : Service() {
+    private var cancelConsent: (() -> Unit)? = null
     private lateinit var client: DjiOsmoBleClient
     private lateinit var karooSystem: KarooSystemService
     private var lastNotificationText: String? = null
@@ -238,18 +222,45 @@ class DjiCameraService : Service() {
             },
         )
         karooSystem = KarooSystemService(this)
+        client.gpsSource = { deliver ->
+            val clip = ClipTelemetry(karooSystem)
+            try {
+                clip.start(deliver)
+            } catch (_: RemoteException) {
+                clip.close()
+                client.invalidateGps()
+            }
+            clip::close
+        }
+        var allowed = AeroCamConsent.requiredAccepted(this)
+        cancelConsent = AeroCamConsent.observe {
+            client.invalidateGps()
+            val next = AeroCamConsent.requiredAccepted(this)
+            if (allowed && !next) client.cancelAutomation()
+            if (!allowed && next) applyKeepAwakeSettings()
+            allowed = next
+        }
         karooSystem.connect { connected ->
+            if (!connected) client.invalidateGps()
             Log.i(TAG, "DJI camera KarooSystem connected=$connected")
             if (connected) {
                 requestBluetooth("Karoo System connected", force = true)
-                if (client.hasKnownDevice()) client.autoConnectKnownDevice()
+                if (AeroCamConsent.requiredAccepted(this) && client.hasKnownDevice()) client.autoConnectKnownDevice()
             }
         }
     }
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
         startForeground(NOTIFICATION_ID, createNotification(DjiCameraController.state()))
-        when (intent?.action ?: ACTION_START) {
+        val action = intent?.action ?: ACTION_START
+        // Pairing can precede consent. Ride triggers, hardware buttons and widgets cannot.
+        if (!AeroCamConsent.requiredAccepted(this)) {
+            when (action) {
+                ACTION_DISCOVER, ACTION_FORGET, ACTION_DIAGNOSTIC_DISCONNECT, ACTION_AUTO_CANCEL -> Unit
+                else -> return START_STICKY
+            }
+        }
+        when (action) {
             ACTION_START -> {
                 applyKeepAwakeSettings()
                 if (client.hasKnownDevice()) client.autoConnectKnownDevice()
@@ -297,20 +308,6 @@ class DjiCameraService : Service() {
                 )
                 client.setRideActive(intent?.getBooleanExtra(EXTRA_RIDE_ACTIVE, false) ?: false)
             }
-            ACTION_GPS_UPDATED -> client.updateGpsTelemetry(
-                DjiGpsTelemetry(
-                    latitude = intent?.getDoubleExtra(EXTRA_GPS_LATITUDE, 0.0) ?: 0.0,
-                    longitude = intent?.getDoubleExtra(EXTRA_GPS_LONGITUDE, 0.0) ?: 0.0,
-                    altitudeMeters = intent?.getDoubleExtra(EXTRA_GPS_ALTITUDE, 0.0) ?: 0.0,
-                    speedNorthMetersPerSecond = intent?.getDoubleExtra(EXTRA_GPS_SPEED_NORTH, 0.0) ?: 0.0,
-                    speedEastMetersPerSecond = intent?.getDoubleExtra(EXTRA_GPS_SPEED_EAST, 0.0) ?: 0.0,
-                    speedDownMetersPerSecond = intent?.getDoubleExtra(EXTRA_GPS_SPEED_DOWN, 0.0) ?: 0.0,
-                    verticalAccuracyMeters = intent?.getDoubleExtra(EXTRA_GPS_VERTICAL_ACCURACY, 10.0) ?: 10.0,
-                    horizontalAccuracyMeters = intent?.getDoubleExtra(EXTRA_GPS_HORIZONTAL_ACCURACY, 10.0) ?: 10.0,
-                    speedAccuracyMetersPerSecond = intent?.getDoubleExtra(EXTRA_GPS_SPEED_ACCURACY, 1.0) ?: 1.0,
-                    satelliteCount = intent?.getIntExtra(EXTRA_GPS_SATELLITES, 10) ?: 10,
-                ),
-            )
         }
         return START_STICKY
     }
@@ -319,6 +316,7 @@ class DjiCameraService : Service() {
         SystemClock.elapsedRealtime() - (intent?.getLongExtra("requestedAt", -10000) ?: -10000) in 0..1999
 
     override fun onDestroy() {
+        cancelConsent?.invoke()
         client.disconnect()
         if (karooSystem.connected) {
             val dispatched = karooSystem.dispatch(ReleaseBluetooth(BLUETOOTH_RESOURCE))
@@ -440,20 +438,9 @@ class DjiCameraService : Service() {
         const val ACTION_FORGET = "com.karoopoc.dji.FORGET"
         const val ACTION_KEEP_AWAKE_CHANGED = "com.karoopoc.dji.KEEP_AWAKE_CHANGED"
         const val ACTION_RIDE_STATE_CHANGED = "com.karoopoc.dji.RIDE_STATE_CHANGED"
-        const val ACTION_GPS_UPDATED = "com.karoopoc.dji.GPS_UPDATED"
 
         const val EXTRA_RIDE_ACTIVE = "ride_active"
         const val EXTRA_HIGHLIGHT_COOLDOWN_LIMITED = "highlight_cooldown_limited"
         const val EXTRA_HIGHLIGHT_FEEDBACK = "highlight_feedback"
-        const val EXTRA_GPS_LATITUDE = "gps_latitude"
-        const val EXTRA_GPS_LONGITUDE = "gps_longitude"
-        const val EXTRA_GPS_ALTITUDE = "gps_altitude"
-        const val EXTRA_GPS_SPEED_NORTH = "gps_speed_north"
-        const val EXTRA_GPS_SPEED_EAST = "gps_speed_east"
-        const val EXTRA_GPS_SPEED_DOWN = "gps_speed_down"
-        const val EXTRA_GPS_VERTICAL_ACCURACY = "gps_vertical_accuracy"
-        const val EXTRA_GPS_HORIZONTAL_ACCURACY = "gps_horizontal_accuracy"
-        const val EXTRA_GPS_SPEED_ACCURACY = "gps_speed_accuracy"
-        const val EXTRA_GPS_SATELLITES = "gps_satellites"
     }
 }

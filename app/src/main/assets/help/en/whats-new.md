@@ -1,5 +1,9 @@
 # What’s new
 
+## 1.3.0
+
+Review safety and privacy before your next ride. GPS streaming is off by default and can be enabled in Settings for video recordings.
+
 ## 1.2.0
 
 Start or stop video with the Karoo lap button. Off by default.

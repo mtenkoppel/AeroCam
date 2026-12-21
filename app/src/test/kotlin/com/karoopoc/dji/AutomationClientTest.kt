@@ -27,6 +27,8 @@ class AutomationClientTest {
     private fun mode(mode: AutomationMode) { DjiSettings.preferences(context).edit().putString(DjiSettings.KEY_AUTOMATION_MODE, mode.name).commit() }
     @Before fun setup() {
         DjiSettings.resetAll(context)
+        com.karoopoc.consent.AeroCamConsent.decide(context, com.karoopoc.consent.Notice.SAFETY, true)
+        com.karoopoc.consent.AeroCamConsent.decide(context, com.karoopoc.consent.Notice.PRIVACY, true)
         DjiSettings.preferences(context).edit().putBoolean("protocol_connected_once", true).putString("camera_address", "00:00:00:00:00:00").commit()
         mode(AutomationMode.RECORDING)
         client = DjiOsmoBleClient(context, {})
@@ -67,6 +69,11 @@ class AutomationClientTest {
         assertTrue(writes().isEmpty())
 
         reportVideoStatus(3) // Recording began on the camera itself.
+        com.karoopoc.consent.AeroCamConsent.revokeAll(context)
+        toggleRecording(2)
+        assertTrue(writes().isEmpty())
+        com.karoopoc.consent.AeroCamConsent.decide(context, com.karoopoc.consent.Notice.SAFETY, true)
+        com.karoopoc.consent.AeroCamConsent.decide(context, com.karoopoc.consent.Notice.PRIVACY, true)
         toggleRecording(2)
         val stopWrite = writes().removeFirst()
         val frame = stopWrite.javaClass.getDeclaredField("frame").apply { isAccessible = true }

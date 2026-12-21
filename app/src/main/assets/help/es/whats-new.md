@@ -1,5 +1,9 @@
 # Novedades
 
+## 1.3.0
+
+Revisa los avisos de seguridad y privacidad antes de tu próxima salida. La transmisión GPS está desactivada por defecto y puedes activarla en Ajustes para grabar vídeos.
+
 ## 1.2.0
 
 Inicia o detén la grabación con el botón de vuelta del Karoo. Desactivado por defecto.

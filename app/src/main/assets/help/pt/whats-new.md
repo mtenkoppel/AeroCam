@@ -1,5 +1,9 @@
 # Novidades
 
+## 1.3.0
+
+Revê os avisos de segurança e privacidade antes da próxima volta. A transmissão GPS está desativada por predefinição e podes ativá-la nas definições para os vídeos.
+
 ## 1.2.0
 
 Inicia ou para a gravação com o botão de volta do Karoo. Opção desativada por predefinição.

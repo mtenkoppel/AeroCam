@@ -1,5 +1,6 @@
 package com.karoopoc
 
+import com.karoopoc.consent.AeroCamConsent
 import android.Manifest
 import android.annotation.SuppressLint
 import android.bluetooth.BluetoothManager
@@ -41,6 +42,7 @@ class KarooPocExtension : KarooExtension("karoo-poc", "1.20") {
     private val karooSystem by lazy { KarooSystemService(this) }
     private var scanCallback: ScanCallback? = null
     private val seenDevices = mutableSetOf<String>()
+    private var cancelConsent: (() -> Unit)? = null
     private var karooIntegration: DjiKarooIntegration? = null
 
     override val types: List<DataTypeImpl> by lazy {
@@ -55,19 +57,43 @@ class KarooPocExtension : KarooExtension("karoo-poc", "1.20") {
     override fun onCreate() {
         super.onCreate()
         Log.i(TAG, "Karoo extension service created")
+        cancelConsent = AeroCamConsent.observe { updateRideAccess() }
         karooSystem.connect { connected ->
             Log.i(TAG, "KarooSystem connected=$connected")
-            if (connected) {
-                if (karooIntegration == null) {
-                    karooIntegration = DjiKarooIntegration(this, karooSystem).also { it.start() }
+            if (connected) mainHandler.post { updateRideAccess(reconnected = true) }
+        }
+    }
+
+    private fun updateRideAccess(reconnected: Boolean = false) {
+        if (cancelConsent == null) return
+        if (!AeroCamConsent.requiredAccepted(this)) {
+            karooIntegration?.stop()
+            karooIntegration = null
+            return
+        }
+        if (!karooSystem.connected) return
+        if (karooIntegration == null || reconnected) {
+            if (karooIntegration == null) {
+                val integration = DjiKarooIntegration(this, karooSystem)
+                try {
+                    integration.start()
+                    karooIntegration = integration
+                } catch (_: android.os.RemoteException) {
+                    integration.stop()
+                    return
                 }
-                mainHandler.postDelayed({ DjiCameraController.connect(this) }, 600L)
             }
+            mainHandler.postDelayed({
+                if (karooIntegration != null && hasBlePermission()) DjiCameraController.connect(this)
+            }, 600L)
         }
     }
 
     override fun onDestroy() {
         Log.i(TAG, "Karoo extension service destroying")
+        cancelConsent?.invoke()
+        cancelConsent = null
+        mainHandler.removeCallbacksAndMessages(null)
         stopScan()
         karooIntegration?.stop()
         karooIntegration = null
