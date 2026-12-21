@@ -15,6 +15,7 @@ import android.os.RemoteException
 import android.os.SystemClock
 import android.util.Log
 import com.karoopoc.MainActivity
+import com.karoopoc.consent.AeroCamConsent
 import com.karoopoc.R
 import io.hammerhead.karooext.KarooSystemService
 import io.hammerhead.karooext.models.ReleaseBluetooth
@@ -231,20 +232,35 @@ class DjiCameraService : Service() {
             }
             clip::close
         }
-        cancelConsent = com.karoopoc.consent.AeroCamConsent.observe { client.invalidateGps() }
+        var allowed = AeroCamConsent.requiredAccepted(this)
+        cancelConsent = AeroCamConsent.observe {
+            client.invalidateGps()
+            val next = AeroCamConsent.requiredAccepted(this)
+            if (allowed && !next) client.cancelAutomation()
+            if (!allowed && next) applyKeepAwakeSettings()
+            allowed = next
+        }
         karooSystem.connect { connected ->
             if (!connected) client.invalidateGps()
             Log.i(TAG, "DJI camera KarooSystem connected=$connected")
             if (connected) {
                 requestBluetooth("Karoo System connected", force = true)
-                if (client.hasKnownDevice()) client.autoConnectKnownDevice()
+                if (AeroCamConsent.requiredAccepted(this) && client.hasKnownDevice()) client.autoConnectKnownDevice()
             }
         }
     }
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
         startForeground(NOTIFICATION_ID, createNotification(DjiCameraController.state()))
-        when (intent?.action ?: ACTION_START) {
+        val action = intent?.action ?: ACTION_START
+        // Pairing can precede consent. Ride triggers, hardware buttons and widgets cannot.
+        if (!AeroCamConsent.requiredAccepted(this)) {
+            when (action) {
+                ACTION_DISCOVER, ACTION_FORGET, ACTION_DIAGNOSTIC_DISCONNECT, ACTION_AUTO_CANCEL -> Unit
+                else -> return START_STICKY
+            }
+        }
+        when (action) {
             ACTION_START -> {
                 applyKeepAwakeSettings()
                 if (client.hasKnownDevice()) client.autoConnectKnownDevice()

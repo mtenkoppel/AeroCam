@@ -1,5 +1,9 @@
 package com.karoopoc
 
+import com.karoopoc.consent.AeroCamConsent
+import com.karoopoc.consent.ConsentActivity
+import com.karoopoc.consent.Notice
+import com.karoopoc.dji.DjiSettings
 import android.Manifest
 import android.app.Activity
 import android.content.Context
@@ -56,20 +60,32 @@ class MainActivity : Activity() {
         activeTab = savedInstanceState?.getString("tab")?.let { name -> AppTab.entries.find { it.name == name } } ?: AppTab.SETTINGS
         setContentView(KarooNavigation.wrap(this, createDashboard()))
         selectTab(activeTab)
-        val paired = DjiSettings.hasPairedCamera(DjiSettings.preferences(this))
-        if (savedInstanceState == null && !paired) {
-            // Launch before the first frame, without a dashboard-to-detail transition.
-            startActivity(Intent(this, SetupActivity::class.java))
-        } else if (paired && requestBlePermissions()) {
-            observeCamera()
-        }
+        if (savedInstanceState == null) routeLaunch()
     }
 
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
-        // singleTask can bring an existing dashboard back to the front.
-        if (!DjiSettings.hasPairedCamera(DjiSettings.preferences(this))) {
-            startActivity(Intent(this, SetupActivity::class.java))
+        routeLaunch()
+    }
+
+    private fun routeLaunch() {
+        val prefs = DjiSettings.preferences(this)
+        when {
+            !DjiSettings.hasPairedCamera(prefs) -> startActivity(Intent(this, SetupActivity::class.java))
+            // A paired upgrade may have no decisions. Never claim a live connection here.
+            !AeroCamConsent.requiredAccepted(this) -> {
+                val missing = if (!AeroCamConsent.accepted(this, Notice.SAFETY)) Notice.SAFETY else Notice.PRIVACY
+                startActivityForResult(ConsentActivity.setupIntent(this, missing), REVIEW_UPGRADE)
+            }
+            !prefs.getBoolean(OnboardingActivity.DONE, false) &&
+                prefs.contains(OnboardingActivity.DRAFT) -> {
+                // A cold start has no live pairing result. Resume past the checkmark.
+                if (!OnboardingActivity.canResume(this, connected = false)) {
+                    prefs.edit().remove(OnboardingActivity.DRAFT).apply()
+                }
+                startActivity(Intent(this, OnboardingActivity::class.java).putExtra("replay", true))
+            }
+            requestBlePermissions() -> observeCamera()
         }
     }
 
@@ -83,7 +99,9 @@ class MainActivity : Activity() {
         super.onResume()
         if (::ui.isInitialized) {
             // Setup may have obtained permission while this dashboard was stopped.
-            if (cancelObservation == null && missingBlePermissions().isEmpty()) observeCamera()
+            if (cancelObservation == null && AeroCamConsent.requiredAccepted(this) &&
+                missingBlePermissions().isEmpty()
+            ) observeCamera()
             ui.refresh()
             render(DjiCameraController.state())
         }
@@ -103,7 +121,13 @@ class MainActivity : Activity() {
 
     override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
         super.onActivityResult(requestCode, resultCode, data)
-        privacy.result(requestCode, resultCode)
+        if (requestCode == REVIEW_UPGRADE) {
+            when (resultCode) {
+                ConsentActivity.RESULT_DECLINED -> OnboardingActivity.forgetAndPair(this)
+                RESULT_OK -> routeLaunch()
+                else -> finish()
+            }
+        } else privacy.result(requestCode, resultCode)
     }
 
     override fun onRequestPermissionsResult(requestCode: Int, permissions: Array<out String>, grantResults: IntArray) {
@@ -325,5 +349,8 @@ class MainActivity : Activity() {
             }.show()
     }
 
-    companion object { private const val BLE_PERMISSION_REQUEST = 1001 }
+    companion object {
+        private const val BLE_PERMISSION_REQUEST = 1001
+        private const val REVIEW_UPGRADE = 1003
+    }
 }

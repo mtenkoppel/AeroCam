@@ -120,7 +120,7 @@ Choose your automation mode and add triggers during setup or later in Settings.
 - Enable **Hardware Control** in Settings to start or stop video with the
   Karoo’s lap button. Ideal when you’re wearing winter gloves.
 - **GPS streaming:** Off by default. Review Privacy & safety, then enable GPS
-  streaming in Settings to send position, altitude, movement and time to the
+  streaming during setup or in Settings to send position, altitude, movement and time to the
   camera during video recording. Enabling partway through a video waits for
   the next recording. A reconnect also waits for a new recording. Switch it
   off at any time without stopping the video. Existing footage may contain
@@ -234,13 +234,30 @@ Pairing is required only once:
 1. Turn on the camera.
 2. On the camera, open **Settings > Bluetooth Remote Controller** and leave that
    screen open.
-3. Open AeroCam on the Karoo and press **Search**.
-4. Accept the connection and security code shown on the camera.
+3. Press **Search** in AeroCam and grant the requested Bluetooth discovery
+   permission. Older Android versions may call this location permission.
+4. Confirm the pairing code on the camera. On **Connected**, press **Continue**.
+5. Review safety and privacy separately. **Details** opens the full policy.
+   Declining either step disconnects and forgets the camera, then returns to
+   Search. Existing settings are preserved.
+6. Start the optional guide or skip it. The GPS choice comes before automation.
+   **Disable** continues setup without sharing GPS.
+
+When updating with an existing pairing, AeroCam asks for missing or outdated
+required choices without asking you to pair again. Declining forgets the camera.
+GPS stays off until you enable it. Forgetting the camera clears the setup
+progress and choices for the next pairing.
+
+AeroCam keeps the latest decision for each notice in app storage excluded from
+Android backup, including the version, language and device time. This records a
+local choice. Device time can change, and the record cannot establish who tapped
+a button or whether they read the notice. Clearing app data removes the records.
 
 AeroCam stores the paired camera and will try to reconnect automatically when
 the camera is available. After first pairing, an optional guide walks through
-camera settings, ride triggers and widgets. Replay it with **Camera setup guide**
-in Settings or Help.
+camera settings, ride triggers and widgets. Replay it with **Settings > Advanced
+settings > Restart onboarding**. AeroCam remembers one camera at a time.
+**Forget paired device** returns you to Search and keeps other settings.
 
 ### Set Up Prevent standby
 

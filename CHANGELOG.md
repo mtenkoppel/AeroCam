@@ -5,6 +5,9 @@ the matching version heading when preparing a release.
 
 ## [Unreleased]
 
+- Start with Search and grant permissions when needed. After pairing, review safety and privacy, then choose optional GPS streaming before automation. Declining either required notice forgets the camera.
+- Upgrades keep the camera and settings while prompting for missing choices. Forgetting a camera starts setup again.
+
 - GPS streaming now requires opt-in and runs only during video recording. Turning it off leaves recording and other settings unchanged.
 - Review privacy and safety choices in Settings. Confirming withdrawal resets settings and forgets the camera without stopping a recording.
 

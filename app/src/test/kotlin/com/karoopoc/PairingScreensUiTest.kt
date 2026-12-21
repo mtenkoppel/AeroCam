@@ -1,6 +1,9 @@
 package com.karoopoc
 
 import android.Manifest
+import com.karoopoc.consent.AeroCamConsent
+import com.karoopoc.consent.ConsentActivity
+import com.karoopoc.consent.Notice
 import android.app.Activity
 import android.app.AlertDialog
 import android.content.Intent
@@ -36,6 +39,7 @@ class PairingScreensUiTest {
     private val context get() = RuntimeEnvironment.getApplication()
     @Before fun reset() {
         DjiSettings.preferences(context).edit().clear().commit()
+        AeroCamConsent.revokeAll(context)
         DjiCameraController.publish(DjiCameraState())
         shadowOf(Looper.getMainLooper()).idle()
     }
@@ -53,6 +57,121 @@ class PairingScreensUiTest {
         File(folder,"$name.png").outputStream().use { bitmap.compress(Bitmap.CompressFormat.PNG,100,it) }
         bitmap.recycle()
     }
+    private fun review(host: Activity, title: Int, action: Int) {
+        val intent = shadowOf(host).nextStartedActivity
+        assertEquals(ConsentActivity::class.java.name, intent.component?.className)
+        val controller = Robolectric.buildActivity(ConsentActivity::class.java, intent).setup()
+        val screen = controller.get()
+        assertTrue(views(screen).filterIsInstance<TextView>().any { it.text.contains(screen.getString(title)) })
+        save(screen, screen.resources.getResourceEntryName(title))
+        if (title == R.string.setup_privacy) {
+            button(screen, R.string.setup_details).performClick()
+            val details = Robolectric.buildActivity(ConsentActivity::class.java, shadowOf(screen).nextStartedActivity).setup()
+            val policy = details.get()
+            assertTrue(views(policy).none { it is Button })
+            policy.findViewById<View>(R.id.karoo_back).performClick()
+            assertTrue(policy.isFinishing)
+            details.pause().stop().destroy()
+        }
+        button(screen, action).performClick()
+        assertEquals(if (action == R.string.consent_decline || action == R.string.setup_disable)
+            ConsentActivity.RESULT_DECLINED else Activity.RESULT_OK, shadowOf(screen).resultCode)
+        shadowOf(host).receiveResult(intent, shadowOf(screen).resultCode, Intent())
+        controller.pause().stop().destroy()
+    }
+
+    private fun seedPairing() {
+        shadowOf(context).grantPermissions(*ble)
+        DjiSettings.preferences(context).edit()
+            .putString(DjiSettings.KEY_CAMERA_ADDRESS, "saved")
+            .putBoolean(DjiSettings.KEY_PROTOCOL_CONNECTED_ONCE, true)
+            .putString("controller_id", "test")
+            .putInt(DjiSettings.KEY_PEAK_POWER_WATTS, 420).commit()
+    }
+
+    @Test fun backOnUpgradeDoesNotCountAsDeclineOrAcceptance() {
+        seedPairing()
+        val host = launch().get()
+        val prompt = shadowOf(host).nextStartedActivity
+        shadowOf(host).receiveResult(prompt, Activity.RESULT_CANCELED, Intent())
+        assertTrue(host.isFinishing)
+        assertTrue(DjiSettings.hasPairedCamera(DjiSettings.preferences(context)))
+        assertFalse(AeroCamConsent.requiredAccepted(context))
+    }
+
+    @Test fun interruptedFirstSetupResumesAfterNoticesWithoutStaleConnectedScreen() {
+        seedPairing()
+        OnboardingActivity.prepare(context)
+        val host = launch().get()
+        review(host, R.string.consent_safety, R.string.setup_accept)
+        review(host, R.string.setup_privacy, R.string.setup_accept)
+        val next = shadowOf(host).nextStartedActivity
+        assertEquals(OnboardingActivity::class.java.name, next.component?.className)
+        val guide = Robolectric.buildActivity(OnboardingActivity::class.java, next).setup().get()
+        button(guide, R.string.ob_skip).performClick()
+        assertTrue(guide.isFinishing)
+        assertFalse(AeroCamConsent.accepted(context, Notice.GPS))
+        assertTrue(DjiSettings.preferences(context).getBoolean(OnboardingActivity.DONE, false))
+    }
+
+    @Test fun upgradeAsksOnlyForMissingChoicesAndKeepsSettings() {
+        seedPairing()
+        AeroCamConsent.decide(context, Notice.SAFETY, true)
+        val main = launch().get()
+        review(main, R.string.setup_privacy, R.string.setup_accept)
+        assertTrue(AeroCamConsent.requiredAccepted(context))
+        assertFalse(AeroCamConsent.accepted(context, Notice.GPS))
+        assertNull(shadowOf(main).nextStartedActivity)
+        assertEquals(420, DjiSettings.preferences(context).getInt(DjiSettings.KEY_PEAK_POWER_WATTS, 0))
+        assertTrue(File(context.noBackupFilesDir, "decision-PRIVACY").readText().contains("|setup|"))
+        main.findViewById<View>(R.id.karoo_back).performClick()
+        assertTrue(main.isFinishing)
+    }
+
+    @Test fun declineEitherNoticeForgetsKeysAndReturnsToSearch() {
+        for (declineSafety in listOf(true, false)) {
+            seedPairing()
+            val host = Robolectric.buildActivity(OnboardingActivity::class.java).setup().get()
+            button(host, R.string.ob_continue).performClick()
+            review(host, R.string.consent_safety, if (declineSafety) R.string.consent_decline else R.string.setup_accept)
+            if (!declineSafety) review(host, R.string.setup_privacy, R.string.consent_decline)
+            val prefs = DjiSettings.preferences(context)
+            assertFalse(DjiSettings.hasPairedCamera(prefs))
+            assertFalse(prefs.contains("controller_id"))
+            val declined = if (declineSafety) Notice.SAFETY else Notice.PRIVACY
+            val record = File(context.noBackupFilesDir, "decision-${declined.name}").readText()
+            assertTrue(record.contains("|DECLINED|"))
+            assertTrue(record.contains("|setup|"))
+            assertFalse(prefs.contains(OnboardingActivity.DRAFT))
+            assertFalse(AeroCamConsent.requiredAccepted(context))
+            assertEquals(420, prefs.getInt(DjiSettings.KEY_PEAK_POWER_WATTS, 0))
+            assertTrue(host.isFinishing)
+            assertEquals(SetupActivity::class.java.name, shadowOf(host).nextStartedActivity.component?.className)
+        }
+    }
+
+    @Test fun gpsIsOptionalBeforeAutomationAndDoneRemovesDraft() {
+        for (enable in listOf(true, false)) {
+            seedPairing()
+            AeroCamConsent.decide(context, Notice.SAFETY, true)
+            AeroCamConsent.decide(context, Notice.PRIVACY, true)
+            val host = Robolectric.buildActivity(OnboardingActivity::class.java,
+                Intent(context, OnboardingActivity::class.java).putExtra("replay", true)).setup().get()
+            button(host, R.string.ob_start).performClick()
+            button(host, R.string.ob_skip).performClick()
+            button(host, R.string.ob_next).performClick()
+            review(host, R.string.consent_gps, if (enable) R.string.setup_enable else R.string.setup_disable)
+            assertEquals(enable, AeroCamConsent.accepted(context, Notice.GPS))
+            assertTrue(AeroCamConsent.requiredAccepted(context))
+            button(host, R.string.ob_automation_off).performClick()
+            button(host, R.string.ob_next).performClick()
+            button(host, R.string.ob_done).performClick()
+            assertTrue(host.isFinishing)
+            assertFalse(DjiSettings.preferences(context).contains(OnboardingActivity.DRAFT))
+            assertTrue(DjiSettings.hasPairedCamera(DjiSettings.preferences(context)))
+        }
+    }
+
     private val ble = arrayOf(Manifest.permission.BLUETOOTH_SCAN, Manifest.permission.BLUETOOTH_CONNECT)
 
     private fun launch() = Robolectric.buildActivity(
@@ -120,6 +239,7 @@ class PairingScreensUiTest {
         prefs.edit().putString(DjiSettings.KEY_CAMERA_ADDRESS, "saved").putBoolean(DjiSettings.KEY_PROTOCOL_CONNECTED_ONCE, true)
             .putString(OnboardingActivity.DRAFT, "{}").putBoolean(OnboardingActivity.DONE, true)
             .putInt(DjiSettings.KEY_PEAK_POWER_WATTS, 420).commit()
+        Notice.entries.forEach { assertTrue(AeroCamConsent.decide(context, it, true)) }
         // The controller has not published the persisted pairing at cold start yet.
         val main = launch()
         val activity = main.get()
@@ -143,6 +263,7 @@ class PairingScreensUiTest {
         val search = button(setup.get(), R.string.pairing_search)
         assertFalse(search.isEnabled)
         prefs.edit().remove(DjiSettings.KEY_CAMERA_ADDRESS).remove(DjiSettings.KEY_PROTOCOL_CONNECTED_ONCE).commit()
+        AeroCamConsent.revokeAll(context)
         DjiCameraController.publish(DjiCameraState())
         shadowOf(Looper.getMainLooper()).idle()
         assertTrue(search.isEnabled)
@@ -199,6 +320,11 @@ class PairingScreensUiTest {
         assertEquals(before,DjiSettings.read(page))
         save(page,"pairing-connected")
         button(page,R.string.ob_continue).performClick()
+        review(page, R.string.consent_safety, R.string.setup_accept)
+        assertFalse(AeroCamConsent.requiredAccepted(context))
+        review(page, R.string.setup_privacy, R.string.setup_accept)
+        assertTrue(AeroCamConsent.requiredAccepted(context))
+        assertFalse(AeroCamConsent.accepted(context, Notice.GPS))
         assertTrue(views(page).filterIsInstance<TextView>().any { it.text.toString()==page.getString(R.string.ob_welcome) })
         assertEquals(before,DjiSettings.read(page))
         onboarding.pause().stop().destroy();controller.pause().stop().destroy()

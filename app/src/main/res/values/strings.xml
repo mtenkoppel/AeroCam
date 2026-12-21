@@ -26,7 +26,7 @@
     <string name="help_auto_highlights_summary">Automatically mark interesting moments in a recording.</string>
     <string name="help_tips">Tips and tricks</string>
     <string name="help_tips_summary">A short checklist for a smoother ride.</string>
-    <string name="pairing_subtitle">Control a DJI Osmo camera from your Karoo.</string>
+    <string name="pairing_subtitle">Control your DJI Osmo camera from your Karoo.</string>
     <string name="pairing_search">Search</string>
     <string name="pairing_searching">Searching…</string>
     <string name="pairing_found">Found</string>

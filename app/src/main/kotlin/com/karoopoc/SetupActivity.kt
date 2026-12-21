@@ -115,6 +115,10 @@ class SetupActivity : DetailActivity() {
                     textSize = 17f
                     gravity = Gravity.CENTER
                 }, ui.fullWidthParams(bottomMargin = ui.dp(20)))
+                body.addView(ui.secondaryText(getString(R.string.setup_care)).apply {
+                    gravity = Gravity.CENTER
+                    setTypeface(typeface, android.graphics.Typeface.ITALIC)
+                }, ui.fullWidthParams(bottomMargin = ui.dp(14)))
                 search = button(R.string.pairing_search) { requestSearch() }.apply {
                     setTextColor(getColor(R.color.white))
                     backgroundTintList = android.content.res.ColorStateList.valueOf(getColor(R.color.dji_surface_selector))

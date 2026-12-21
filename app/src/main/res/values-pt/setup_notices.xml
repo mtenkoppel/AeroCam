@@ -1,0 +1,13 @@
+<resources>
+    <string name="setup_care">Criado com cuidado. Usa por tua conta e risco.</string>
+    <string name="setup_privacy">A tua privacidade</string>
+    <string name="setup_summary">O AeroCam guarda os dados de emparelhamento e as definições no Karoo. A automação usa dados da volta em tempo real.</string>
+    <string name="setup_sharing">O programador não recebe dados da volta. A partilha de GPS com a câmara é opcional.</string>
+    <string name="setup_details">Detalhes</string>
+    <string name="setup_accept">Aceitar</string>
+    <string name="setup_gps">Enviar dados GPS para a câmara DJI durante a gravação de vídeo?</string>
+    <string name="setup_overlays">O GPS permite sobrepor a velocidade e o percurso nos vídeos. Partilhar um vídeo com dados GPS incorporados pode revelar o teu percurso.</string>
+    <string name="setup_off">Podes desativar esta opção nas definições.</string>
+    <string name="setup_enable">Ativar</string>
+    <string name="setup_disable">Desativar</string>
+</resources>

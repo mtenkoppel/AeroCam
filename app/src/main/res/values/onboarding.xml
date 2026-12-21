@@ -2,7 +2,7 @@
 <resources>
     <string name="ob_back">Back</string>
     <string name="ob_continue">Continue</string>
-    <string name="ob_paired">Your DJI camera is paired with AeroCam. From now on, AeroCam can automatically reconnect to your camera.</string>
+    <string name="ob_paired">Your DJI camera is connected to AeroCam.</string>
     <string name="ob_welcome">Less fiddling.\nMore riding.</string>
     <string name="ob_intro">Take a moment to set up your DJI camera for a great in-ride experience.</string>
     <string name="ob_skip">Skip</string>

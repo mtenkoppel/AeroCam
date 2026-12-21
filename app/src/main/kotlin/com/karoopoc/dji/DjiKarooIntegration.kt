@@ -54,7 +54,8 @@ class DjiKarooIntegration(
     private val telemetryAt = mutableMapOf<String, Long>()
     private val automationHandler = Handler(Looper.getMainLooper())
     private var automationRunning = false
-    private var stopped = false
+    private val consumers = mutableListOf<String>()
+    @Volatile private var stopped = false
     private val automationTick = object : Runnable {
         override fun run() {
             if (!automationRunning) return
@@ -70,10 +71,11 @@ class DjiKarooIntegration(
         automationHandler.post(automationTick)
         cancelCameraObservation = DjiCameraController.observe(appContext, ::onCameraState)
 
-        karooSystem.addConsumer<RideState>(onEvent = { next -> automationHandler.post { onRideState(next) } })
-        karooSystem.addConsumer<Lap>(onEvent = ::onLap)
-        karooSystem.addConsumer<UserProfile> { _ -> }
-        karooSystem.addConsumer<OnNavigationState> { event ->
+        consumers += karooSystem.addConsumer<RideState>(onEvent = { next -> automationHandler.post { if (!stopped) onRideState(next) } })
+        consumers += karooSystem.addConsumer<Lap>(onEvent = { if (!stopped) onLap(it) })
+        consumers += karooSystem.addConsumer<UserProfile> { _ -> }
+        consumers += karooSystem.addConsumer<OnNavigationState> { event ->
+            if (stopped) return@addConsumer
             climbs = when (val navigation = event.state) {
                 is OnNavigationState.NavigationState.NavigatingRoute -> navigation.climbs
                 is OnNavigationState.NavigationState.NavigatingToDestination -> navigation.climbs
@@ -91,6 +93,14 @@ class DjiKarooIntegration(
 
     fun stop() {
         stopped = true
+        consumers.forEach { id ->
+            try {
+                karooSystem.removeConsumer(id)
+            } catch (_: android.os.RemoteException) {
+                // Local registration is already removed when the Karoo binder disappears.
+            }
+        }
+        consumers.clear()
         automationRunning = false
         automationHandler.removeCallbacksAndMessages(null)
         DjiCameraController.cancelAutomation(appContext)
@@ -100,7 +110,8 @@ class DjiKarooIntegration(
     }
 
     private fun consumeStream(typeId: String, fieldId: String, onValue: (Double) -> Unit) {
-        karooSystem.addConsumer<OnStreamState>(OnStreamState.StartStreaming(typeId)) { event ->
+        consumers += karooSystem.addConsumer<OnStreamState>(OnStreamState.StartStreaming(typeId)) { event ->
+            if (stopped) return@addConsumer
             val streaming = event.state as? StreamState.Streaming
             if (streaming == null) {
                 automationHandler.post { telemetryAt.remove(typeId) }

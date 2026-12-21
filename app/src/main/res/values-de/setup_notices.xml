@@ -1,0 +1,13 @@
+<resources>
+    <string name="setup_care">Mit Sorgfalt entwickelt. Nutzung auf eigene Gefahr.</string>
+    <string name="setup_privacy">Dein Datenschutz</string>
+    <string name="setup_summary">AeroCam speichert Kopplungsdaten und Einstellungen auf deinem Karoo. Automatikfunktionen nutzen aktuelle Fahrdaten.</string>
+    <string name="setup_sharing">Der Entwickler erhält keine Fahrdaten. Du entscheidest, ob du GPS-Daten mit deiner Kamera teilst.</string>
+    <string name="setup_details">Details</string>
+    <string name="setup_accept">Akzeptieren</string>
+    <string name="setup_gps">GPS-Daten während der Videoaufnahme an deine DJI-Kamera senden?</string>
+    <string name="setup_overlays">Mit GPS kannst du Geschwindigkeit und Route im Video einblenden. Wenn du ein Video mit GPS-Daten teilst, kann es deine Route verraten.</string>
+    <string name="setup_off">Du kannst dies in den Einstellungen ausschalten.</string>
+    <string name="setup_enable">Aktivieren</string>
+    <string name="setup_disable">Deaktivieren</string>
+</resources>

@@ -1,0 +1,13 @@
+<resources>
+    <string name="setup_care">Crafted with care. Use at your own risk.</string>
+    <string name="setup_privacy">Your privacy</string>
+    <string name="setup_summary">AeroCam saves pairing details and settings on your Karoo. Automation uses live ride data.</string>
+    <string name="setup_sharing">No ride data goes to the developer. Sharing GPS with your camera is optional.</string>
+    <string name="setup_details">Details</string>
+    <string name="setup_accept">Accept</string>
+    <string name="setup_gps">Enable GPS streaming to your DJI camera while recording video?</string>
+    <string name="setup_overlays">GPS lets you add speed and route overlays to your videos. However, sharing a video with embedded GPS data can reveal where you rode.</string>
+    <string name="setup_off">You can turn this off in Settings.</string>
+    <string name="setup_enable">Enable</string>
+    <string name="setup_disable">Disable</string>
+</resources>

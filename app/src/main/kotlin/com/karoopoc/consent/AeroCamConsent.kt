@@ -35,7 +35,9 @@ object AeroCamConsent {
             runCatching {
                 val record = file(context, notice).readFully().decodeToString()
                 val fields = record.split('|')
-                fields.size == 9 && fields[0] == "1" && fields[1] == notice.name &&
+                val validFormat = (fields.size == 9 && fields[0] == "1") ||
+                    (fields.size == 10 && fields[0] == "2")
+                validFormat && fields[1] == notice.name &&
                     fields[2] == notice.revision.toString() && fields[3] == "ACCEPTED" &&
                     fields.last() == digest(record.substringBeforeLast('|'))
             }.getOrDefault(false)
@@ -51,16 +53,19 @@ object AeroCamConsent {
 
     @Suppress("DEPRECATION") // Locale and versionCode are available on API 23.
     @Synchronized
-    private fun write(context: Context, notice: Notice, choice: String): Boolean {
+    private fun write(
+        context: Context, notice: Notice, choice: String,
+        source: String = "settings", presented: String? = null,
+    ): Boolean {
         check(Looper.myLooper() == Looper.getMainLooper())
         current[notice] = false
         val target = file(context, notice)
         // Never allow an older grant to reappear after interrupted revocation.
         if (choice != "ACCEPTED") target.delete()
         val success = runCatching {
-            val text = listOf(notice.title, notice.body, notice.accept).joinToString("\n") { context.getString(it) }
-            val record = listOf(1, notice.name, notice.revision, choice, System.currentTimeMillis(),
-                context.packageManager.getPackageInfo(context.packageName, 0).versionCode, context.resources.configuration.locale.toLanguageTag(), digest(text)).joinToString("|")
+            val text = presented ?: listOf(notice.title, notice.body, notice.accept).joinToString("\n") { context.getString(it) }
+            val record = listOf(2, notice.name, notice.revision, choice, System.currentTimeMillis(),
+                context.packageManager.getPackageInfo(context.packageName, 0).versionCode, context.resources.configuration.locale.toLanguageTag(), source, digest(text)).joinToString("|")
             val bytes = "$record|${digest(record)}".toByteArray()
             val out = target.startWrite()
             try {
@@ -77,14 +82,17 @@ object AeroCamConsent {
         return success
     }
 
-    internal fun decide(context: Context, notice: Notice, allow: Boolean): Boolean {
+    internal fun decide(
+        context: Context, notice: Notice, allow: Boolean,
+        source: String = "settings", presented: String? = null,
+    ): Boolean {
         if (notice == Notice.GPS && allow && !requiredAccepted(context)) return false
         // A missing, corrupt or superseded required decision must not revive an old GPS grant.
         if (notice != Notice.GPS && (!allow || !accepted(context, notice))) {
             file(context, Notice.GPS).delete()
             current[Notice.GPS] = false
         }
-        val saved = write(context, notice, if (allow) "ACCEPTED" else "DECLINED")
+        val saved = write(context, notice, if (allow) "ACCEPTED" else "DECLINED", source, presented)
         listeners.toList().forEach { it() }
         return saved
     }
@@ -94,10 +102,16 @@ object AeroCamConsent {
         listeners.toList().forEach { it() }
     }
 
-    fun revokeAll(context: Context) {
-        revokeGps(context)
-        write(context, Notice.PRIVACY, "WITHDRAWN")
-        write(context, Notice.SAFETY, "WITHDRAWN")
+    fun revokeAll(context: Context) = clearChoices(context, "settings")
+
+    internal fun forgetPairing(context: Context) = clearChoices(context, "forget")
+
+    private fun clearChoices(context: Context, source: String) {
+        // Preserve an explicit decline, and never manufacture a withdrawal for
+        // a choice the rider was not shown. Invalidate GPS before either prerequisite.
+        for (notice in listOf(Notice.GPS, Notice.PRIVACY, Notice.SAFETY)) {
+            if (accepted(context, notice)) write(context, notice, "WITHDRAWN", source)
+        }
         listeners.toList().forEach { it() }
     }
 }

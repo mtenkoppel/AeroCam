@@ -33,6 +33,44 @@ import java.util.UUID
 class GpsTransmissionTest {
     private fun field(owner: Any, name: String) = owner.javaClass.getDeclaredField(name).apply { isAccessible = true }
 
+    @Test fun rideConsumersFollowBothNoticesIndependentlyOfGps() {
+        val app = RuntimeEnvironment.getApplication()
+        shadowOf(app).apply {
+            declareActionUnbindable("KarooSystem")
+            setUnbindServiceCallsOnServiceDisconnected(false)
+            setUnbindServiceShouldThrowIllegalArgument(false)
+        }
+        AeroCamConsent.revokeAll(app)
+        val extension = Robolectric.buildService(com.karoopoc.KarooPocExtension::class.java).create()
+        val instance = extension.get()
+        val getter = instance.javaClass.getDeclaredMethod("getKarooSystem").apply { isAccessible = true }
+        val system = getter.invoke(instance) as KarooSystemService
+        val ids = mutableSetOf<String>()
+        field(system, "controller").set(system, object : IKarooSystem.Stub() {
+            override fun libVersion() = "1.1.9"
+            override fun info() = Bundle()
+            override fun dispatchEffect(bundle: Bundle) {}
+            override fun removeEventConsumer(id: String) { ids.remove(id) }
+            override fun addEventConsumer(id: String, bundle: Bundle, handler: IHandler) {
+                assertNotEquals(OnLocationChanged.Params, bundle.serializableFromBundle<KarooEventParams>())
+                ids.add(id)
+            }
+        })
+        try {
+            AeroCamConsent.decide(app, Notice.SAFETY, true)
+            assertTrue(ids.isEmpty())
+            AeroCamConsent.decide(app, Notice.PRIVACY, true)
+            val registered = ids.toSet()
+            assertTrue(registered.isNotEmpty())
+            AeroCamConsent.revokeGps(app)
+            assertEquals(registered, ids)
+            AeroCamConsent.revokeAll(app)
+            assertTrue(ids.isEmpty())
+        } finally {
+            extension.destroy()
+        }
+    }
+
     @Suppress("DEPRECATION")
     @Test fun onlyAnAuthorizedClipWritesGpsAndRevocationDropsCallbacksImmediately() {
         val app = RuntimeEnvironment.getApplication()

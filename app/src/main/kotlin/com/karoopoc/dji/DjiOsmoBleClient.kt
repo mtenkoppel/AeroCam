@@ -814,21 +814,7 @@ class DjiOsmoBleClient(
     fun forgetKnownDevice() {
         disconnect()
         pendingActionsAfterConnect.clear()
-        prefs.edit()
-            .remove(KEY_CAMERA_ADDRESS)
-            .remove(KEY_CAMERA_NAME)
-            .remove(KEY_CAMERA_RSSI)
-            .remove(KEY_LAST_ADVERTISEMENT)
-            .remove(KEY_CONTROLLER_ID)
-            .remove(KEY_LAST_VERIFY_DATA)
-            .remove(KEY_LAST_VERIFY_MODE)
-            .remove(KEY_CAMERA_DEVICE_ID)
-            .remove(KEY_LAST_CAMERA_VERIFY_MODE)
-            .remove(KEY_LAST_CAMERA_VERIFY_DATA)
-            .remove(KEY_PROTOCOL_CONNECTED_ONCE)
-            .remove(KEY_PRODUCT_ID)
-            .remove(KEY_SDK_VERSION)
-            .apply()
+        clearPairing(prefs)
         cameraDeviceId = null
         latestBatteryPercent = null
         latestCameraStatus = null
@@ -2005,6 +1991,24 @@ class DjiOsmoBleClient(
     }
 
     companion object {
+        internal fun clearPairing(prefs: android.content.SharedPreferences) {
+            prefs.edit()
+                .remove(KEY_CAMERA_ADDRESS)
+                .remove(KEY_CAMERA_NAME)
+                .remove(KEY_CAMERA_RSSI)
+                .remove(KEY_LAST_ADVERTISEMENT)
+                .remove(KEY_CONTROLLER_ID)
+                .remove(KEY_LAST_VERIFY_DATA)
+                .remove(KEY_LAST_VERIFY_MODE)
+                .remove(KEY_CAMERA_DEVICE_ID)
+                .remove(KEY_LAST_CAMERA_VERIFY_MODE)
+                .remove(KEY_LAST_CAMERA_VERIFY_DATA)
+                .remove(KEY_PROTOCOL_CONNECTED_ONCE)
+                .remove(KEY_PRODUCT_ID)
+                .remove(KEY_SDK_VERSION)
+                .apply()
+        }
+
         private const val TAG = "KarooPoC"
         private const val SCAN_DURATION_MS = 5_000L
         private const val SAVED_SCAN_DURATION_MS = 5_000L
