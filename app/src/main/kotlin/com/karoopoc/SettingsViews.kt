@@ -167,7 +167,7 @@ internal class SettingsViews(val activity: Activity) {
         )
     }
     fun alerts(parent: LinearLayout) {
-        val card = group(parent, getString(R.string.alert_settings))
+        val card = group(parent, getString(R.string.alert_settings), R.drawable.ic_notifications_active)
         settingsSwitch(card, getString(R.string.alert_low_battery_setting), DjiSettings.KEY_LOW_BATTERY_ALERT, true)
         settingsSwitch(card, getString(R.string.alert_low_storage_setting), DjiSettings.KEY_LOW_STORAGE_ALERT, false)
     }

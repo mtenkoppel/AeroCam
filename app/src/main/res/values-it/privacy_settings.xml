@@ -1,0 +1,14 @@
+<resources>
+    <string name="gps_enable">Attiva trasmissione GPS</string>
+    <string name="gps_summary">Invia i dati GPS dal Karoo alla videocamera solo durante la registrazione video.</string>
+    <string name="privacy_safety">Privacy e sicurezza</string>
+    <string name="safety_ack">Avviso di sicurezza</string>
+    <string name="review_needed">Da verificare</string>
+    <string name="policy_accepted">Accettata</string>
+    <string name="safety_acknowledged">Confermato</string>
+    <string name="withdraw_title">Vuoi revocare la conferma?</string>
+    <string name="withdraw_reset">Puoi farlo in qualsiasi momento. Verranno ripristinate tutte le impostazioni, rimossa la videocamera associata e disattivata la trasmissione GPS. L’operazione è irreversibile.</string>
+    <string name="withdraw_recording">La videocamera sta ancora registrando. AeroCam si disconnetterà. Interrompi la registrazione sulla videocamera.</string>
+    <string name="withdraw_sure">Confermi?</string>
+    <string name="withdraw_action">Revoca</string>
+</resources>

@@ -144,6 +144,7 @@ class SettingsUiTest {
         val destinations = listOf(
             R.string.prevent_standby to HelpActivity::class.java,
             R.string.automation_title to AutomationActivity::class.java,
+            R.string.consent_gps to HelpActivity::class.java,
             R.string.hardware_control_title to HelpActivity::class.java,
         )
         while (shadowOf(activity).nextStartedActivity != null) { }
@@ -176,7 +177,13 @@ class SettingsUiTest {
         val alertsHeading = button(activity, activity.getString(R.string.alert_settings))
         assertSame(card, heading.parent.parent)
         assertNotNull(heading.compoundDrawables[0])
-        assertSame(automationHeading.parent.parent, sections.getChildAt(sections.indexOfChild(card) - 1))
+        val gpsHeading = button(activity, activity.getString(R.string.consent_gps))
+        assertSame(automationHeading.parent.parent, sections.getChildAt(sections.indexOfChild(card) - 2))
+        assertSame(gpsHeading.parent.parent, sections.getChildAt(sections.indexOfChild(card) - 1))
+        assertNotNull(gpsHeading.compoundDrawables[0])
+        render(activity, "settings-gps-card", gpsHeading.parent.parent as View)
+        render(activity, "settings-privacy-card", button(activity, activity.getString(R.string.privacy_safety)).parent as View)
+        assertNotNull(alertsHeading.compoundDrawables[0])
         assertSame(alertsHeading.parent, sections.getChildAt(sections.indexOfChild(card) + 1))
         assertEquals(activity.getString(R.string.hardware_control_summary),
             (card.getChildAt(card.indexOfChild(toggle) + 1) as TextView).text.toString())

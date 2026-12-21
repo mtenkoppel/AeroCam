@@ -5,6 +5,9 @@ the matching version heading when preparing a release.
 
 ## [Unreleased]
 
+- GPS streaming now requires opt-in and runs only during video recording. Turning it off leaves recording and other settings unchanged.
+- Review privacy and safety choices in Settings. Confirming withdrawal resets settings and forgets the camera without stopping a recording.
+
 - Open Help → What’s new to read a short release history offline in all six languages.
 
 ## [1.2.0] - 2026-11-15

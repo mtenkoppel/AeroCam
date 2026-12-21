@@ -4,7 +4,7 @@
 
 AeroCam lets you control a paired DJI Osmo Action camera from your Karoo during a ride.
 
-You can take photos, record video, add highlights and keep the camera ready between recordings. AeroCam also sends live Karoo GPS data to the camera for supported video telemetry.
+You can take photos, record video, add highlights and keep the camera ready between recordings.
 
 ## Starting a ride
 
@@ -43,6 +43,6 @@ The camera cannot take a photo while it is recording video, so Photo is disabled
 
 ## GPS telemetry
 
-While the camera is connected, AeroCam sends live GPS telemetry from the Karoo. The camera can store supported data with the video for use in DJI telemetry overlays and compatible editing tools.
+Send GPS data from your Karoo to your camera only while recording video.
 
 The available overlays depend on the camera, its firmware and the software used to edit the video.

@@ -3,6 +3,7 @@ package com.karoopoc
 import android.Manifest
 import android.app.Activity
 import android.content.Context
+import android.content.Intent
 import android.app.AlertDialog
 import android.content.pm.PackageManager
 import android.os.Build
@@ -22,8 +23,6 @@ import android.widget.*
 import com.karoopoc.dji.CameraConnectionState
 import com.karoopoc.dji.DjiCameraController
 import com.karoopoc.dji.DjiCameraState
-import com.karoopoc.dji.DjiSettings
-import com.karoopoc.widget.DjiWidgetController
 
 class MainActivity : Activity() {
     private enum class AppTab { SETTINGS, STATUS, HELP }
@@ -32,6 +31,7 @@ class MainActivity : Activity() {
     private var activeTab = AppTab.SETTINGS
     private var cancelObservation: (() -> Unit)? = null
     private lateinit var ui: SettingsViews
+    private lateinit var privacy: PrivacySettings
     private lateinit var statusMessageValue: TextView
     private lateinit var batteryValue: TextView
     private lateinit var standbyValue: TextView
@@ -52,6 +52,7 @@ class MainActivity : Activity() {
         window.requestFeature(Window.FEATURE_CONTENT_TRANSITIONS)
         super.onCreate(savedInstanceState)
         ui = SettingsViews(this)
+        privacy = PrivacySettings(ui)
         activeTab = savedInstanceState?.getString("tab")?.let { name -> AppTab.entries.find { it.name == name } } ?: AppTab.SETTINGS
         setContentView(KarooNavigation.wrap(this, createDashboard()))
         selectTab(activeTab)
@@ -79,8 +80,14 @@ class MainActivity : Activity() {
     }
 
     override fun onDestroy() {
+        privacy.destroy()
         cancelObservation?.invoke()
         super.onDestroy()
+    }
+
+    override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
+        super.onActivityResult(requestCode, resultCode, data)
+        privacy.result(requestCode, resultCode)
     }
 
     override fun onRequestPermissionsResult(requestCode: Int, permissions: Array<out String>, grantResults: IntArray) {
@@ -140,9 +147,11 @@ class MainActivity : Activity() {
         val content = pageContent()
         ui.standby(content)
         ui.automation(content)
+        privacy.gps(content)
         ui.hardwareControl(content)
         ui.alerts(content)
         ui.style(content)
+        privacy.review(content)
         val advanced = ui.group(content, getString(R.string.advanced_settings))
         ui.cooldown(advanced)
         ui.standbyTime(advanced)
@@ -238,6 +247,7 @@ class MainActivity : Activity() {
 
     private fun render(state: DjiCameraState) {
         if (!::statusMessageValue.isInitialized) return
+        privacy.refresh(state)
         statusMessageValue.text = if (hasBlePermission) state.lastMessage else getString(R.string.ble_permissions_denied)
         batteryValue.text = state.batteryPercent?.let { "$it%" } ?: "–"
         standbyValue.text = when {
@@ -291,10 +301,7 @@ class MainActivity : Activity() {
             .setMessage(R.string.reset_all_settings_confirmation)
             .setNegativeButton(android.R.string.cancel, null)
             .setPositiveButton(R.string.reset_all_settings) { _, _ ->
-                DjiSettings.resetAll(this)
-                DjiCameraController.forget(this)
-                DjiWidgetController.refresh()
-                recreate()
+                privacy.reset()
             }.show()
     }
 

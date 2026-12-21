@@ -43,7 +43,8 @@ Repository: https://github.com/google/material-design-icons
 License: Apache License 2.0
 
 AeroCam includes adapted Android vector versions of selected outlined Material
-icons.
+icons, including [satellite_alt](https://github.com/google/material-design-icons/blob/master/src/action/satellite_alt/materialiconsoutlined/24px.svg)
+and [notifications_active](https://github.com/google/material-design-icons/blob/master/src/social/notifications_active/materialiconsoutlined/24px.svg).
 
 ## Google Material Icons
 

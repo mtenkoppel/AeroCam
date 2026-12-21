@@ -1,5 +1,9 @@
-# Telemetría GPS
+# Transmisión GPS
 
-Mientras la cámara está conectada, AeroCam envía telemetría GPS en directo desde el Karoo. La cámara puede guardar los datos compatibles con el vídeo para utilizarlos en superposiciones de telemetría de DJI y programas de edición compatibles.
+Envía datos GPS del Karoo a la cámara solo mientras se graba vídeo.
 
-Las superposiciones disponibles dependen de la cámara, su firmware y el programa utilizado para editar el vídeo.
+La cámara puede guardar tu ubicación con el vídeo para mostrar datos GPS. Puedes desactivar la transmisión en cualquier momento.
+
+AeroCam no guarda el flujo de datos GPS ni lo comparte con su desarrollador.
+
+Los datos GPS integrados pueden revelar tu ruta. Antes de compartir el vídeo, usa un editor de vídeo para eliminarlos al exportar. Comprueba que el archivo exportado ya no los contenga.

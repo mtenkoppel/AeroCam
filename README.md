@@ -119,8 +119,15 @@ Choose your automation mode and add triggers during setup or later in Settings.
   confirmation.
 - Enable **Hardware Control** in Settings to start or stop video with the
   Karoo’s lap button. Ideal when you’re wearing winter gloves.
-- **GPS telemetry:** Stream live Karoo position, altitude, and movement data to
-  the camera so supported DJI recordings contain telemetry for later overlays.
+- **GPS streaming:** Off by default. Review Privacy & safety, then enable GPS
+  streaming in Settings to send position, altitude, movement and time to the
+  camera during video recording. Enabling partway through a video waits for
+  the next recording. A reconnect also waits for a new recording. Switch it
+  off at any time without stopping the video. Existing footage may contain
+  your route. Remove GPS metadata before sharing and check the exported file.
+- **Privacy & safety:** Review either choice in Settings. Confirming withdrawal
+  resets all AeroCam settings, forgets the paired camera and disables GPS.
+  It does not stop a video in progress. Stop it on the camera itself.
 - **Highlights:** Add DJI highlight markers while recording, making interesting
   moments easier to find during editing.
 - **Automatic reconnection:** AeroCam remembers the paired camera and searches
