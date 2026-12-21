@@ -1,5 +1,16 @@
 # AeroCam agent guidance
 
+## What’s new checklist for every stable release
+
+Before requesting release approval, complete these checks in the release commit.
+
+- [ ] Summarize the matching `CHANGELOG.md` entry in one or two short sentences for riders.
+- [ ] Prepend a `## VERSION` heading matching Android `versionName` and the translated summary to
+  `app/src/main/assets/help/<language>/whats-new.md` in English (en), German (de),
+  Spanish (es), French (fr), Italian (it) and Portuguese (pt).
+- [ ] Keep all previous stable versions newest first. Exclude prereleases and Unreleased.
+- [ ] Run `HelpLocalizationTest` and verify offline reading and Back navigation from the first Help card on Karoo.
+
 ## FIT automation replay tool
 
 A local production-code replay harness is available for debugging automatic video

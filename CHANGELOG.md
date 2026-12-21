@@ -5,6 +5,8 @@ the matching version heading when preparing a release.
 
 ## [Unreleased]
 
+- Open Help → What’s new to read a short release history offline in all six languages.
+
 ## [1.2.0] - 2026-11-15
 
 Added **Hardware Control** to start or stop video with the Karoo’s lap button, even with winter gloves. Off by default.

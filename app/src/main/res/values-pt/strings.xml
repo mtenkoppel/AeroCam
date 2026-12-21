@@ -186,6 +186,8 @@
     <string name="camera_name">Câmara DJI Osmo</string>
     <string name="no_camera_paired">Nenhuma câmara emparelhada. Inicia a configuração para ligar a tua câmara.</string>
     <string name="forget_confirmation">Esquecer a câmara emparelhada? As restantes definições do AeroCam serão mantidas.</string>
+    <string name="help_whats_new">Novidades</string>
+    <string name="help_whats_new_summary">Alterações por versão</string>
     <string name="help_ride">Dicas para preparar uma volta</string>
     <string name="help_ride_summary">Dicas para uma ligação sem complicações.</string>
     <string name="help_standby">Como evitar o desligamento automático</string>

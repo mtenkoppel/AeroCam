@@ -20,8 +20,11 @@ data class HelpArticle(
 object HelpContent {
     val hardwareControl = HelpArticle("hardware-control.md", R.string.hardware_control_title, R.string.hardware_control_summary)
 
+    val rideGuide = HelpArticle("get-ready-for-a-ride.md", R.string.help_ride, R.string.help_ride_summary)
+
     val articles = listOf(
-        HelpArticle("get-ready-for-a-ride.md", R.string.help_ride, R.string.help_ride_summary),
+        HelpArticle("whats-new.md", R.string.help_whats_new, R.string.help_whats_new_summary),
+        rideGuide,
         HelpArticle("prevent-standby.md", R.string.help_standby, R.string.help_standby_summary),
         HelpArticle("auto-highlights.md", R.string.help_highlights, R.string.help_highlights_summary),
         hardwareControl,
