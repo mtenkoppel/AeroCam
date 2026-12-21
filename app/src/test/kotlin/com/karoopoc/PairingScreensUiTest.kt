@@ -17,6 +17,7 @@ import android.widget.Button
 import android.widget.TextView
 import com.karoopoc.dji.CameraConnectionState
 import com.karoopoc.dji.DjiCameraController
+import com.karoopoc.dji.DjiCameraService
 import com.karoopoc.dji.DjiCameraState
 import com.karoopoc.dji.DjiSettings
 import org.junit.Assert.*
@@ -272,6 +273,54 @@ class PairingScreensUiTest {
         main.pause().stop().destroy()
     }
 
+    @Test fun lostForgetCanBeRetriedWithoutConnectingToThePreviousCamera() {
+        val main = shadowOf(Looper.getMainLooper())
+        fun actions() = generateSequence { shadowOf(context).nextStartedService }.map { it.action }.toList()
+        for (settingsReset in listOf(false, true)) {
+            seedPairing()
+            val old = DjiCameraState(configured = true, connection = CameraConnectionState.CONNECTED)
+            DjiCameraController.publish(old)
+            val host = Robolectric.buildActivity(Activity::class.java).setup().get()
+            if (settingsReset) PrivacySettings(SettingsViews(host)).reset()
+            else OnboardingActivity.forgetAndPair(host)
+            val intent = shadowOf(host).nextStartedActivity
+            val controller = Robolectric.buildActivity(SetupActivity::class.java, intent).setup()
+            val activity = controller.get()
+            val search = button(activity, R.string.pairing_search)
+            main.idle()
+            assertFalse(search.isEnabled)
+            assertTrue(actions().contains(DjiCameraService.ACTION_FORGET))
+
+            // Simulate a dropped service start. No service callback or polling loop.
+            main.idleFor(java.time.Duration.ofSeconds(5))
+            assertTrue(search.isEnabled)
+            assertTrue(actions().isEmpty())
+            search.performClick()
+            assertEquals(listOf(DjiCameraService.ACTION_FORGET), actions())
+            DjiCameraController.publish(old)
+            main.idle()
+            assertFalse(search.isEnabled)
+            assertNull(shadowOf(activity).nextStartedActivity)
+            assertTrue(actions().isEmpty())
+
+            // Only a cleared controller and cleared preferences let this tap discover.
+            DjiCameraController.publish(DjiCameraState())
+            main.idle()
+            assertEquals(listOf(DjiCameraService.ACTION_DISCOVER), actions())
+            assertEquals(activity.getString(R.string.pairing_searching), search.text)
+            assertFalse(activity.isFinishing)
+            // A stale connected state even after discovery cannot complete the new pairing.
+            DjiCameraController.publish(old)
+            main.idle()
+            assertTrue(button(activity, R.string.pairing_search).isEnabled)
+            assertFalse(activity.isFinishing)
+            assertTrue(actions().isEmpty())
+            if (!settingsReset) assertEquals(420,
+                DjiSettings.preferences(context).getInt(DjiSettings.KEY_PEAK_POWER_WATTS, 0))
+            controller.pause().stop().destroy()
+        }
+    }
+
     @Test fun pairingStartHasBrandSearchBeforeInstructionsAndBackInBothThemes() {
         for (theme in listOf("light","dark")) {
             DjiSettings.preferences(context).edit().putString(DjiSettings.KEY_THEME_MODE,theme).commit()
@@ -307,6 +356,7 @@ class PairingScreensUiTest {
         val before=DjiSettings.read(context)
         val controller=Robolectric.buildActivity(SetupActivity::class.java).setup()
         val a=controller.get();button(a,R.string.pairing_search).performClick()
+        seedPairing()
         DjiCameraController.publish(DjiCameraState(configured=true,connection=CameraConnectionState.CONNECTED))
         shadowOf(Looper.getMainLooper()).idle()
         val next=shadowOf(a).nextStartedActivity

@@ -143,7 +143,7 @@ internal class PrivacySettings(private val ui: SettingsViews) {
         DjiSettings.resetAll(activity)
         DjiCameraController.forget(activity)
         DjiWidgetController.refresh()
-        SetupActivity.open(activity)
+        SetupActivity.open(activity, afterForget = true)
         activity.finish()
     }
 

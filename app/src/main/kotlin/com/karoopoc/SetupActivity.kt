@@ -34,6 +34,14 @@ class SetupActivity : DetailActivity() {
     private var pendingSearch = false
     private var connectionRequested = false
     private var waitingForForget = false
+    private var retryAvailable = false
+    private var searchAfterForget = false
+    private val forgetTimeout = Runnable {
+        if (waitingForForget && !isFinishing) {
+            retryAvailable = true
+            renderConnection(DjiCameraController.state())
+        }
+    }
     private var permissionDenied = false
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -44,8 +52,15 @@ class SetupActivity : DetailActivity() {
         pendingSearch = savedInstanceState?.getBoolean("pendingSearch") ?: false
         waitingForForget = savedInstanceState?.getBoolean("waitingForForget")
             ?: intent.getBooleanExtra(EXTRA_AFTER_FORGET, false)
+        searchAfterForget = savedInstanceState?.getBoolean("searchAfterForget") ?: false
+        retryAvailable = savedInstanceState?.getBoolean("retryAvailable") ?: false
         permissionDenied = savedInstanceState?.getBoolean("permissionDenied") ?: false
         showPage()
+        if (waitingForForget || stalePairing(DjiCameraController.state())) {
+            waitingForForget = true
+            if (!retryAvailable) handler.postDelayed(forgetTimeout, FORGET_TIMEOUT_MS)
+            renderConnection(DjiCameraController.state())
+        }
         if (hasPermissions()) observeCamera()
     }
 
@@ -62,6 +77,8 @@ class SetupActivity : DetailActivity() {
         outState.putBoolean("connectionRequested", connectionRequested)
         outState.putBoolean("pendingSearch", pendingSearch)
         outState.putBoolean("waitingForForget", waitingForForget)
+        outState.putBoolean("searchAfterForget", searchAfterForget)
+        outState.putBoolean("retryAvailable", retryAvailable)
         outState.putBoolean("permissionDenied", permissionDenied)
         super.onSaveInstanceState(outState)
     }
@@ -166,13 +183,28 @@ class SetupActivity : DetailActivity() {
             requestPermissions(requiredPermissions(), PERMISSION_REQUEST)
             return
         }
+        val state = DjiCameraController.state()
+        if (waitingForForget || stalePairing(state)) {
+            // A timeout enables a retry, never permission to use the old connection.
+            waitingForForget = true
+            searchAfterForget = true
+            retryAvailable = false
+            connectionRequested = false
+            search.isEnabled = false
+            summary.visibility = View.GONE
+            handler.removeCallbacks(forgetTimeout)
+            handler.postDelayed(forgetTimeout, FORGET_TIMEOUT_MS)
+            DjiCameraController.forget(this)
+            observeCamera()
+            return
+        }
         observeCamera()
         connectionRequested = true
         permissionDenied = false
         searchingUntil = SystemClock.elapsedRealtime() + 10_000L
         search.text = getString(R.string.pairing_searching)
         search.isEnabled = false
-        if (DjiCameraController.state().configured) DjiCameraController.connect(this)
+        if (state.configured && paired()) DjiCameraController.connect(this)
         else {
             OnboardingActivity.prepare(this)
             DjiCameraController.discover(this)
@@ -195,14 +227,37 @@ class SetupActivity : DetailActivity() {
         pendingSearch = false
     }
 
-    private fun renderConnection(state: DjiCameraState) {
-        if (page != Page.CONNECT || !::search.isInitialized) return
-        // Forget is dispatched to the service. Never reconnect the previous camera in the meantime.
+    private fun paired() = DjiSettings.hasPairedCamera(DjiSettings.preferences(this))
+
+    private fun stalePairing(state: DjiCameraState) =
+        (state.configured || state.connection == CameraConnectionState.CONNECTED) && !paired()
+
+    private fun renderConnection(snapshot: DjiCameraState) {
+        if (page != Page.CONNECT || !::search.isInitialized || isFinishing) return
+        // Queued observer snapshots can predate the service's latest publication.
+        val state = DjiCameraController.state()
+        if (!waitingForForget && snapshot != state) return
+        if (!waitingForForget && stalePairing(state)) {
+            connectionRequested = false
+            waitingForForget = true
+            retryAvailable = true
+        }
         if (waitingForForget) {
-            waitingForForget = state.configured || DjiSettings.hasPairedCamera(DjiSettings.preferences(this))
-            if (waitingForForget) {
+            if (state.configured || state.connection != CameraConnectionState.NOT_CONFIGURED || paired()) {
                 search.text = getString(R.string.pairing_search)
-                search.isEnabled = false
+                search.isEnabled = retryAvailable
+                summary.setText(R.string.setup_search_timeout)
+                summary.visibility = if (retryAvailable) View.VISIBLE else View.GONE
+                if (retryAvailable) searchAfterForget = false
+                return
+            }
+            handler.removeCallbacks(forgetTimeout)
+            waitingForForget = false
+            retryAvailable = false
+            summary.visibility = View.GONE
+            if (searchAfterForget) {
+                searchAfterForget = false
+                requestSearch()
                 return
             }
         }
@@ -241,6 +296,7 @@ class SetupActivity : DetailActivity() {
     private fun hasPermissions(): Boolean = requiredPermissions().all { checkSelfPermission(it) == PackageManager.PERMISSION_GRANTED }.also { permissionGranted = it }
 
     companion object {
+        private const val FORGET_TIMEOUT_MS = 2_000L
         private const val PERMISSION_REQUEST = 1002
         private const val EXTRA_AFTER_FORGET = "afterForget"
         fun open(activity: Activity, afterForget: Boolean = false) {
