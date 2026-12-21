@@ -335,10 +335,11 @@ condition. Review changes and test them before relying on the software.
 
 ## Warranty and liability
 
-AeroCam is provided **as is**, without warranty of any kind. The authors and
-copyright holders are not liable for damage, data loss, missed recordings,
-device behavior, or other claims arising from its use. The complete legal terms
-are in the [GNU General Public License v3.0](LICENSE).
+> THERE IS NO WARRANTY FOR THE PROGRAM, TO THE EXTENT PERMITTED BY
+> APPLICABLE LAW.
+
+[GPLv3 §§ 15–17](LICENSE#L589-L619) cover the warranty disclaimer, the
+limits of liability and how applicable law affects both.
 
 ## License
 
