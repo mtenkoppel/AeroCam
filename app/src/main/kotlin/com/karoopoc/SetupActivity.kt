@@ -19,6 +19,7 @@ import android.widget.TextView
 import com.karoopoc.dji.CameraConnectionState
 import com.karoopoc.dji.DjiCameraController
 import com.karoopoc.dji.DjiCameraState
+import com.karoopoc.dji.DjiSettings
 
 /** Replays setup without resetting pairing, defaults, or any saved setting. */
 class SetupActivity : DetailActivity() {
@@ -32,6 +33,7 @@ class SetupActivity : DetailActivity() {
     private var permissionGranted = false
     private var pendingSearch = false
     private var connectionRequested = false
+    private var waitingForForget = false
     private var permissionDenied = false
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -39,6 +41,9 @@ class SetupActivity : DetailActivity() {
         page = savedInstanceState?.getString("page")?.let { name -> Page.entries.find { it.name == name } } ?: Page.CONNECT
         searchingUntil = savedInstanceState?.getLong("searchingUntil") ?: 0L
         connectionRequested = savedInstanceState?.getBoolean("connectionRequested") ?: false
+        pendingSearch = savedInstanceState?.getBoolean("pendingSearch") ?: false
+        waitingForForget = savedInstanceState?.getBoolean("waitingForForget")
+            ?: intent.getBooleanExtra(EXTRA_AFTER_FORGET, false)
         permissionDenied = savedInstanceState?.getBoolean("permissionDenied") ?: false
         showPage()
         if (hasPermissions()) observeCamera()
@@ -55,6 +60,8 @@ class SetupActivity : DetailActivity() {
         outState.putString("page", page.name)
         outState.putLong("searchingUntil", searchingUntil)
         outState.putBoolean("connectionRequested", connectionRequested)
+        outState.putBoolean("pendingSearch", pendingSearch)
+        outState.putBoolean("waitingForForget", waitingForForget)
         outState.putBoolean("permissionDenied", permissionDenied)
         super.onSaveInstanceState(outState)
     }
@@ -186,6 +193,15 @@ class SetupActivity : DetailActivity() {
 
     private fun renderConnection(state: DjiCameraState) {
         if (page != Page.CONNECT || !::search.isInitialized) return
+        // Forget is dispatched to the service. Never reconnect the previous camera in the meantime.
+        if (waitingForForget) {
+            waitingForForget = state.configured || DjiSettings.hasPairedCamera(DjiSettings.preferences(this))
+            if (waitingForForget) {
+                search.text = getString(R.string.pairing_search)
+                search.isEnabled = false
+                return
+            }
+        }
         val connecting = state.connection == CameraConnectionState.CONNECTING
         val searching = state.connection == CameraConnectionState.SEARCHING
         val latched = SystemClock.elapsedRealtime() < searchingUntil && !state.configured
@@ -222,9 +238,11 @@ class SetupActivity : DetailActivity() {
 
     companion object {
         private const val PERMISSION_REQUEST = 1002
-        fun open(activity: Activity) {
+        private const val EXTRA_AFTER_FORGET = "afterForget"
+        fun open(activity: Activity, afterForget: Boolean = false) {
             activity.currentFocus?.clearFocus()
-            activity.startActivity(Intent(activity, SetupActivity::class.java), ActivityOptions.makeSceneTransitionAnimation(activity).toBundle())
+            val intent = Intent(activity, SetupActivity::class.java).putExtra(EXTRA_AFTER_FORGET, afterForget)
+            activity.startActivity(intent, ActivityOptions.makeSceneTransitionAnimation(activity).toBundle())
         }
     }
 }

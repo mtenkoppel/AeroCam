@@ -523,9 +523,7 @@ class OnboardingActivity : Activity() {
                 .setTitle(R.string.ob_restart_pairing_title)
                 .setMessage(R.string.ob_restart_pairing_message)
                 .setPositiveButton(R.string.ob_pair_again) { _, _ ->
-                    DjiSettings.preferences(activity).edit().remove(DRAFT).apply()
-                    DjiCameraController.forget(activity)
-                    SetupActivity.open(activity)
+                    forgetAndPair(activity)
                 }
                 .setNeutralButton(R.string.ob_skip_pairing) { _, _ ->
                     DjiSettings.preferences(activity).edit().remove(DRAFT).apply()
@@ -534,6 +532,12 @@ class OnboardingActivity : Activity() {
                 .setNegativeButton(android.R.string.cancel, null)
                 .show()
         }
+        fun forgetAndPair(activity: Activity) {
+            DjiSettings.preferences(activity).edit().remove(DRAFT).remove(DONE).apply()
+            DjiCameraController.forget(activity)
+            SetupActivity.open(activity, afterForget = true)
+        }
+
         const val DRAFT = "onboarding_draft_v1"
         const val DONE = "onboarding_completed_v1"
         fun canResume(context: Context, connected: Boolean): Boolean {

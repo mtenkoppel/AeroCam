@@ -2,6 +2,9 @@ package com.karoopoc
 
 import android.Manifest
 import android.app.Activity
+import android.app.AlertDialog
+import android.content.Intent
+import android.content.pm.PackageManager
 import android.graphics.Bitmap
 import android.graphics.Canvas
 import android.os.Looper
@@ -23,6 +26,7 @@ import org.robolectric.RuntimeEnvironment
 import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
+import org.robolectric.shadows.ShadowAlertDialog
 import java.io.File
 
 @RunWith(RobolectricTestRunner::class)
@@ -49,6 +53,104 @@ class PairingScreensUiTest {
         File(folder,"$name.png").outputStream().use { bitmap.compress(Bitmap.CompressFormat.PNG,100,it) }
         bitmap.recycle()
     }
+    private val ble = arrayOf(Manifest.permission.BLUETOOTH_SCAN, Manifest.permission.BLUETOOTH_CONNECT)
+
+    private fun launch() = Robolectric.buildActivity(
+        MainActivity::class.java,
+        Intent(context, MainActivity::class.java).setAction(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER),
+    ).setup()
+
+    @Test fun freshLaunchOpensSearchAndOnlyRequestsPermissionOnTap() {
+        shadowOf(context).denyPermissions(*ble)
+        val main = launch()
+        val host = shadowOf(main.get())
+        assertNull(host.lastRequestedPermission)
+        val intent = host.nextStartedActivity
+        assertEquals(SetupActivity::class.java.name, intent.component?.className)
+        assertNull(host.nextStartedActivity)
+        val setup = Robolectric.buildActivity(SetupActivity::class.java, intent).setup()
+        val activity = setup.get()
+        assertNull(shadowOf(activity).lastRequestedPermission)
+        val search = button(activity, R.string.pairing_search)
+        assertTrue(search.isEnabled)
+        search.performClick()
+        val request = shadowOf(activity).lastRequestedPermission
+        assertArrayEquals(ble, request.requestedPermissions)
+        // Android opens its own permission controller. Only the subsequent navigation matters.
+        assertEquals("android.content.pm.action.REQUEST_PERMISSIONS", shadowOf(activity).nextStartedActivity.action)
+        activity.onRequestPermissionsResult(request.requestCode, ble, intArrayOf(0, PackageManager.PERMISSION_DENIED))
+        assertTrue(search.isEnabled)
+        assertFalse(DjiSettings.preferences(context).contains(OnboardingActivity.DRAFT))
+        assertNull(shadowOf(activity).nextStartedActivity)
+        shadowOf(context).grantPermissions(*ble)
+        search.performClick()
+        assertEquals(activity.getString(R.string.pairing_searching), search.text.toString())
+        assertTrue(DjiSettings.preferences(context).contains(OnboardingActivity.DRAFT))
+        setup.pause().stop().destroy()
+        main.pause().stop().destroy()
+    }
+
+    @Test fun grantingPermissionsContinuesThePendingSearchAfterRecreation() {
+        shadowOf(context).denyPermissions(*ble)
+        val setup = Robolectric.buildActivity(SetupActivity::class.java).setup()
+        button(setup.get(), R.string.pairing_search).performClick()
+        val request = shadowOf(setup.get()).lastRequestedPermission
+        setup.recreate()
+        val activity = setup.get()
+        shadowOf(context).grantPermissions(*ble)
+        activity.onRequestPermissionsResult(request.requestCode, ble, intArrayOf(0, 0))
+        assertFalse(button(activity, R.string.pairing_searching).isEnabled)
+        assertTrue(DjiSettings.preferences(context).contains(OnboardingActivity.DRAFT))
+        setup.pause().stop().destroy()
+    }
+
+    @Test fun anAdvertisementAloneIsNotAPairingAndRecreationDoesNotStackSetup() {
+        shadowOf(context).grantPermissions(*ble)
+        DjiSettings.preferences(context).edit().putString(DjiSettings.KEY_CAMERA_ADDRESS, "candidate").commit()
+        val main = launch()
+        assertEquals(SetupActivity::class.java.name, shadowOf(main.get()).nextStartedActivity.component?.className)
+        main.recreate()
+        assertNull(shadowOf(main.get()).nextStartedActivity)
+        main.pause().stop().destroy()
+    }
+
+    @Test fun confirmedPairingSurvivesColdStartAndForgetReturnsToFreshSearch() {
+        shadowOf(context).grantPermissions(*ble)
+        val prefs = DjiSettings.preferences(context)
+        prefs.edit().putString(DjiSettings.KEY_CAMERA_ADDRESS, "saved").putBoolean(DjiSettings.KEY_PROTOCOL_CONNECTED_ONCE, true)
+            .putString(OnboardingActivity.DRAFT, "{}").putBoolean(OnboardingActivity.DONE, true)
+            .putInt(DjiSettings.KEY_PEAK_POWER_WATTS, 420).commit()
+        // The controller has not published the persisted pairing at cold start yet.
+        val main = launch()
+        val activity = main.get()
+        assertNull(shadowOf(activity).nextStartedActivity)
+        DjiCameraController.publish(DjiCameraState(configured = true, connection = CameraConnectionState.CONNECTED))
+        shadowOf(Looper.getMainLooper()).idle()
+        button(activity, R.string.forget_dji_device).performClick()
+        ShadowAlertDialog.getLatestAlertDialog().getButton(AlertDialog.BUTTON_NEGATIVE).performClick()
+        shadowOf(Looper.getMainLooper()).idle()
+        assertTrue(prefs.contains(OnboardingActivity.DRAFT))
+        assertNull(shadowOf(activity).nextStartedActivity)
+        button(activity, R.string.forget_dji_device).performClick()
+        ShadowAlertDialog.getLatestAlertDialog().getButton(AlertDialog.BUTTON_POSITIVE).performClick()
+        shadowOf(Looper.getMainLooper()).idle()
+        val intent = shadowOf(activity).nextStartedActivity
+        assertEquals(SetupActivity::class.java.name, intent.component?.className)
+        assertFalse(prefs.contains(OnboardingActivity.DRAFT))
+        assertFalse(prefs.contains(OnboardingActivity.DONE))
+        assertEquals(420, prefs.getInt(DjiSettings.KEY_PEAK_POWER_WATTS, 0))
+        val setup = Robolectric.buildActivity(SetupActivity::class.java, intent).setup()
+        val search = button(setup.get(), R.string.pairing_search)
+        assertFalse(search.isEnabled)
+        prefs.edit().remove(DjiSettings.KEY_CAMERA_ADDRESS).remove(DjiSettings.KEY_PROTOCOL_CONNECTED_ONCE).commit()
+        DjiCameraController.publish(DjiCameraState())
+        shadowOf(Looper.getMainLooper()).idle()
+        assertTrue(search.isEnabled)
+        assertNull(shadowOf(setup.get()).nextStartedActivity)
+        setup.pause().stop().destroy()
+        main.pause().stop().destroy()
+    }
+
     @Test fun pairingStartHasBrandSearchBeforeInstructionsAndBackInBothThemes() {
         for (theme in listOf("light","dark")) {
             DjiSettings.preferences(context).edit().putString(DjiSettings.KEY_THEME_MODE,theme).commit()

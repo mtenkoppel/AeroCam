@@ -56,7 +56,21 @@ class MainActivity : Activity() {
         activeTab = savedInstanceState?.getString("tab")?.let { name -> AppTab.entries.find { it.name == name } } ?: AppTab.SETTINGS
         setContentView(KarooNavigation.wrap(this, createDashboard()))
         selectTab(activeTab)
-        if (requestBlePermissions()) observeCamera()
+        val paired = DjiSettings.hasPairedCamera(DjiSettings.preferences(this))
+        if (savedInstanceState == null && !paired) {
+            // Launch before the first frame, without a dashboard-to-detail transition.
+            startActivity(Intent(this, SetupActivity::class.java))
+        } else if (paired && requestBlePermissions()) {
+            observeCamera()
+        }
+    }
+
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        // singleTask can bring an existing dashboard back to the front.
+        if (!DjiSettings.hasPairedCamera(DjiSettings.preferences(this))) {
+            startActivity(Intent(this, SetupActivity::class.java))
+        }
     }
 
     // Root tabs are peers, not Back destinations; singleTask prevents duplicate dashboard instances.
@@ -68,6 +82,8 @@ class MainActivity : Activity() {
     override fun onResume() {
         super.onResume()
         if (::ui.isInitialized) {
+            // Setup may have obtained permission while this dashboard was stopped.
+            if (cancelObservation == null && missingBlePermissions().isEmpty()) observeCamera()
             ui.refresh()
             render(DjiCameraController.state())
         }
@@ -163,7 +179,7 @@ class MainActivity : Activity() {
                 .setTitle(R.string.forget_dji_device)
                 .setMessage(R.string.forget_confirmation)
                 .setNegativeButton(android.R.string.cancel, null)
-                .setPositiveButton(R.string.forget_dji_device) { _, _ -> DjiCameraController.forget(this) }
+                .setPositiveButton(R.string.forget_dji_device) { _, _ -> OnboardingActivity.forgetAndPair(this) }
                 .show()
         }
         advanced.addView(connectButton, ui.fullWidthParams())
@@ -286,10 +302,14 @@ class MainActivity : Activity() {
         return remainingSeconds?.let { getString(R.string.storage_with_video_minutes, capacity, it / 60) } ?: capacity
     }
 
-    private fun requestBlePermissions(): Boolean {
+    private fun missingBlePermissions(): List<String> {
         val required = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) arrayOf(Manifest.permission.BLUETOOTH_SCAN, Manifest.permission.BLUETOOTH_CONNECT)
         else arrayOf(Manifest.permission.ACCESS_FINE_LOCATION)
-        val missing = required.filter { checkSelfPermission(it) != PackageManager.PERMISSION_GRANTED }
+        return required.filter { checkSelfPermission(it) != PackageManager.PERMISSION_GRANTED }
+    }
+
+    private fun requestBlePermissions(): Boolean {
+        val missing = missingBlePermissions()
         hasBlePermission = missing.isEmpty()
         if (missing.isNotEmpty()) requestPermissions(missing.toTypedArray(), BLE_PERMISSION_REQUEST)
         return hasBlePermission

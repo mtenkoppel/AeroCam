@@ -22,6 +22,8 @@ import android.os.SystemClock
 import com.karoopoc.consent.AeroCamConsent
 import com.karoopoc.consent.Notice
 import android.util.Log
+import com.karoopoc.dji.DjiSettings.KEY_CAMERA_ADDRESS
+import com.karoopoc.dji.DjiSettings.KEY_PROTOCOL_CONNECTED_ONCE
 import java.nio.charset.StandardCharsets
 import java.time.ZonedDateTime
 import java.time.format.DateTimeFormatter
@@ -37,7 +39,7 @@ class DjiOsmoBleClient(
     private val appContext = context.applicationContext
     private val bluetoothManager = appContext.getSystemService(BluetoothManager::class.java)
     private val mainHandler = Handler(Looper.getMainLooper())
-    private val prefs = appContext.getSharedPreferences("dji_osmo_poc", Context.MODE_PRIVATE)
+    private val prefs = appContext.getSharedPreferences(DjiSettings.PREFERENCES_NAME, Context.MODE_PRIVATE)
 
     @Volatile private var diagnosticConnectionPaused = false
 
@@ -138,10 +140,7 @@ class DjiOsmoBleClient(
         }
     }
 
-    fun hasKnownDevice(): Boolean {
-        return prefs.getBoolean(KEY_PROTOCOL_CONNECTED_ONCE, false) &&
-            prefs.getString(KEY_CAMERA_ADDRESS, null) != null
-    }
+    fun hasKnownDevice(): Boolean = DjiSettings.hasPairedCamera(prefs)
 
     fun connectionState(): ConnectionState {
         return when {
@@ -2044,7 +2043,6 @@ class DjiOsmoBleClient(
         private val UUID_WRITE: UUID = UUID.fromString("0000fff5-0000-1000-8000-00805f9b34fb")
         private val UUID_CCCD: UUID = UUID.fromString("00002902-0000-1000-8000-00805f9b34fb")
 
-        private const val KEY_CAMERA_ADDRESS = "camera_address"
         private const val KEY_CAMERA_NAME = "camera_name"
         private const val KEY_CAMERA_RSSI = "camera_rssi"
         private const val KEY_LAST_ADVERTISEMENT = "last_advertisement"
@@ -2054,7 +2052,6 @@ class DjiOsmoBleClient(
         private const val KEY_CAMERA_DEVICE_ID = "camera_device_id"
         private const val KEY_LAST_CAMERA_VERIFY_MODE = "last_camera_verify_mode"
         private const val KEY_LAST_CAMERA_VERIFY_DATA = "last_camera_verify_data"
-        private const val KEY_PROTOCOL_CONNECTED_ONCE = "protocol_connected_once"
         private const val KEY_PRODUCT_ID = "product_id"
         private const val KEY_SDK_VERSION = "sdk_version"
     }
