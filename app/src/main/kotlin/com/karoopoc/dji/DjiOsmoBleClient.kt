@@ -714,7 +714,7 @@ class DjiOsmoBleClient(
         if (closeSource != null) return
         val source = gpsSource ?: return
         val generation = ++clipGeneration
-        closeSource = source { sample, at ->
+        val close = source { sample, at ->
             val received = SystemClock.elapsedRealtime()
             if (generation == clipGeneration && gps.active && gps.fresh(received) &&
                 received - at in 0..RecordingGps.MAX_AGE_MS && gpsAllowed()) {
@@ -722,6 +722,11 @@ class DjiOsmoBleClient(
                 gpsAt = at
             }
         }
+        if (generation != clipGeneration) {
+            close()
+            return
+        }
+        closeSource = close
         mainHandler.post(gpsPush)
     }
 

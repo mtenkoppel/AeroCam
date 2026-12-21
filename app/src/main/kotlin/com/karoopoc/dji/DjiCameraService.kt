@@ -11,6 +11,7 @@ import android.os.Build
 import android.os.Handler
 import android.os.IBinder
 import android.os.Looper
+import android.os.RemoteException
 import android.os.SystemClock
 import android.util.Log
 import com.karoopoc.MainActivity
@@ -222,7 +223,12 @@ class DjiCameraService : Service() {
         karooSystem = KarooSystemService(this)
         client.gpsSource = { deliver ->
             val clip = ClipTelemetry(karooSystem)
-            clip.start(deliver)
+            try {
+                clip.start(deliver)
+            } catch (_: RemoteException) {
+                clip.close()
+                client.invalidateGps()
+            }
             clip::close
         }
         cancelConsent = com.karoopoc.consent.AeroCamConsent.observe { client.invalidateGps() }

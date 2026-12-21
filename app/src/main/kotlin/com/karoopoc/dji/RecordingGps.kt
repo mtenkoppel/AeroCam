@@ -2,6 +2,7 @@ package com.karoopoc.dji
 
 import android.os.Handler
 import android.os.Looper
+import android.os.RemoteException
 import android.os.SystemClock
 import io.hammerhead.karooext.KarooSystemService
 import io.hammerhead.karooext.models.DataType
@@ -40,7 +41,7 @@ internal class RecordingGps {
 internal class ClipTelemetry(private val system: KarooSystemService) {
     private val handler = Handler(Looper.getMainLooper())
     private val ids = mutableListOf<String>()
-    private var closed = false
+    @Volatile private var closed = false
     private var speed = 0.0
     private var speedAt = -1L
     private var elevation = 0.0
@@ -51,6 +52,7 @@ internal class ClipTelemetry(private val system: KarooSystemService) {
     fun start(deliver: (DjiGpsTelemetry, Long) -> Unit) {
         fun stream(type: String, field: String, consume: (Double, Long) -> Unit) {
             ids += system.addConsumer<OnStreamState>(OnStreamState.StartStreaming(type)) { event ->
+                if (closed) return@addConsumer
                 val data = (event.state as? StreamState.Streaming)?.dataPoint ?: return@addConsumer
                 val value = data.values[field] ?: data.singleValue ?: return@addConsumer
                 val at = SystemClock.elapsedRealtime()
@@ -65,6 +67,7 @@ internal class ClipTelemetry(private val system: KarooSystemService) {
             elevationAt = at
         }
         ids += system.addConsumer<OnLocationChanged> { location ->
+            if (closed) return@addConsumer
             val at = SystemClock.elapsedRealtime()
             handler.post {
                 if (closed || location.lat !in -90.0..90.0 || location.lng !in -180.0..180.0) return@post
@@ -84,7 +87,14 @@ internal class ClipTelemetry(private val system: KarooSystemService) {
     fun close() {
         closed = true
         handler.removeCallbacksAndMessages(null)
-        ids.forEach { system.removeConsumer(it) }
+        // A dead Karoo binder must not interrupt withdrawal or cleanup of other consumers.
+        ids.forEach { id ->
+            try {
+                system.removeConsumer(id)
+            } catch (_: RemoteException) {
+                // removeConsumer already removed the local listener before its binder call.
+            }
+        }
         ids.clear()
     }
 }
