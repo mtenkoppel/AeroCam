@@ -1,9 +1,9 @@
 {
   "label": "AeroCam",
   "packageName": "com.karoopoc",
-  "latestApkUrl": "https://github.com/mtenkoppel/AeroCam/releases/download/v1.1.0/AeroCam-v1.1.0.apk",
-  "latestVersion": "1.1.0",
-  "latestVersionCode": 54,
+  "latestApkUrl": "https://github.com/mtenkoppel/AeroCam/releases/download/v1.3.0/AeroCam-v1.3.0.apk",
+  "latestVersion": "1.3.0",
+  "latestVersionCode": 60,
   "description": "Control a compatible DJI Osmo Action camera from your Hammerhead Karoo. Start and stop recording, mark highlights, and use ride triggers to capture videos or photos automatically.",
-  "releaseNotes": "Choose when AeroCam automatically records video or takes photos during a ride."
+  "releaseNotes": "Open AeroCam before your next ride to review safety and privacy. GPS streaming is off by default. You can enable it in Settings."
 }

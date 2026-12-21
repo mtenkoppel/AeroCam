@@ -19,7 +19,7 @@ automatic reconnection, and a configurable keep-awake mode.
 
 ## New in 1.3
 
-**Open AeroCam after updating and before your next ride.** Review the safety and privacy notices to resume camera controls and automation. GPS streaming starts off, even if you used it before. Enable it in Settings for location overlays on new video recordings.
+**Open AeroCam after updating and before your next ride.** Review the safety and privacy notices to resume camera controls and automation. GPS streaming is off by default, even if you used it before. Enable it in Settings for location overlays on new video recordings.
 
 To read release notes offline, open **Help → What’s new**.
 
@@ -27,8 +27,6 @@ To read release notes offline, open **Help → What’s new**.
 
 Start or stop video with the Karoo’s lap button, ideal when you’re wearing winter
 gloves. Enable **Hardware Control** in Settings. It’s off by default.
-
-[Download AeroCam 1.2.0](https://github.com/mtenkoppel/AeroCam/releases/tag/v1.2.0). Install over the existing app to keep pairing and settings.
 
 ## New in 1.1
 
