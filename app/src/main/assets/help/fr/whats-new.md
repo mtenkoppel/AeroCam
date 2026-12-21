@@ -1,5 +1,9 @@
 # Nouveautés
 
+## 1.3.0
+
+Consultez les consignes de sécurité et la politique de confidentialité avant votre prochaine sortie. La transmission GPS est désactivée par défaut et peut être activée dans les réglages pour les vidéos.
+
 ## 1.2.0
 
 Démarrez ou arrêtez la vidéo avec le bouton de tour du Karoo. Option désactivée par défaut.

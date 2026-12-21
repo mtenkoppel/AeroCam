@@ -5,12 +5,17 @@ the matching version heading when preparing a release.
 
 ## [Unreleased]
 
+## [1.3.0] - 2026-12-21
+
+GPS streaming is now off by default, including after an update. Open AeroCam before your next ride to review the safety and privacy notices. Enable GPS streaming in Settings if you want location overlays.
+
+<!-- karoo-release-notes: Review privacy and safety in AeroCam before your next ride. GPS streaming is now optional and off by default. -->
+
 - Start with Search and grant permissions when needed. After pairing, review safety and privacy, then choose optional GPS streaming before automation. Declining either required notice forgets the camera.
 - Upgrades keep the camera and settings while prompting for missing choices. Forgetting a camera starts setup again.
 
 - GPS streaming now requires opt-in and runs only during video recording. Turning it off leaves recording and other settings unchanged.
 - Review privacy and safety choices in Settings. Confirming withdrawal resets settings and forgets the camera without stopping a recording.
-
 - Open Help → What’s new to read a short release history offline in all six languages.
 
 ## [1.2.0] - 2026-11-15
