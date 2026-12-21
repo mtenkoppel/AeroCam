@@ -42,7 +42,7 @@ class HelpActivity : DetailActivity() {
         super.onCreate(savedInstanceState)
         val fileName = intent.getStringExtra(EXTRA_FILE)
             ?.takeIf { candidate -> candidate == "recommended-camera-setup.md" || HelpContent.articles.any { it.fileName == candidate } }
-            ?: HelpContent.articles.first().fileName
+            ?: HelpContent.rideGuide.fileName
         body.addView(HelpContent.render(this, HelpContent.load(this, fileName), ui.palette, ui::dp))
     }
 

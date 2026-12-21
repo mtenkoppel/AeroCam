@@ -1,10 +1,12 @@
 # AeroCam help content
 
-The app supports English (`en`), German (`de`), Spanish (`es`), French (`fr`), Italian (`it`) and Portuguese (`pt`). Every language contains all five active Help topics and the camera setup guide:
+The app supports English (`en`), German (`de`), Spanish (`es`), French (`fr`), Italian (`it`) and Portuguese (`pt`). Every language contains all seven active Help topics and the camera setup guide:
 
+- `whats-new.md`
 - `get-ready-for-a-ride.md`
 - `prevent-standby.md`
 - `auto-highlights.md`
+- `hardware-control.md`
 - `different-widgets.md`
 - `gps-telemetry.md`
 - `recommended-camera-setup.md`

@@ -46,6 +46,21 @@ class HelpLocalizationTest {
         }
     }
 
+    @Test fun `first help article covers every stable release in changelog order`() {
+        val file = HelpContent.articles.first().fileName
+        assertEquals("whats-new.md", file)
+        val stable = Regex("""^## \[([0-9]+\.[0-9]+(?:\.[0-9]+)?)\]""")
+        val versions = File("../CHANGELOG.md").readLines().mapNotNull {
+            stable.find(it)?.groupValues?.get(1)
+        }
+        assertTrue(versions.isNotEmpty())
+        for (language in languages) {
+            val sections = File("src/main/assets/help/$language/$file").readText().split("\n## ").drop(1)
+            assertEquals(language, versions, sections.map { it.substringBefore('\n') })
+            sections.forEach { assertTrue(language, it.substringAfter('\n', "").isNotBlank()) }
+        }
+    }
+
     @Test fun `UI translations cover all string keys and preserve format arguments`() {
         fun read(file: File): Map<String, String> {
             val list = DocumentBuilderFactory.newInstance().newDocumentBuilder().parse(file).getElementsByTagName("string")

@@ -186,6 +186,8 @@
     <string name="camera_name">Caméra DJI Osmo</string>
     <string name="no_camera_paired">Aucune caméra associée. Lance la configuration pour connecter ta caméra.</string>
     <string name="forget_confirmation">Oublier la caméra associée ? Les autres réglages AeroCam seront conservés.</string>
+    <string name="help_whats_new">Nouveautés</string>
+    <string name="help_whats_new_summary">Changements par version</string>
     <string name="help_ride">Conseils pour préparer une sortie</string>
     <string name="help_ride_summary">Conseils pour se connecter sans complications.</string>
     <string name="help_standby">Comment empêcher l’arrêt automatique</string>
