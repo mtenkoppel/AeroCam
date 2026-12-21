@@ -1,0 +1,19 @@
+<resources>
+    <string name="consent_privacy">Privacy policy</string>
+    <string name="consent_policy">AeroCam uses Bluetooth Low Energy (BLE) to control your camera. It sends no usage or ride data to the developer.\n\n**On your Karoo**\nAeroCam saves your settings, setup progress and choices. It also saves pairing details so it can reconnect automatically. Forgetting the camera removes those details. Clearing app data removes your saved settings and choices.\n\n**Automation**\nAeroCam can use live sensor readings, such as speed or heart rate, to trigger actions you set up. It doesn’t keep a history of those readings.\n\n**Optional GPS**\nYou can share GPS data with your camera while recording video. Turn it off at any time. Videos already recorded may still contain your location.</string>
+    <string name="consent_accept">Accept privacy policy</string>
+    <string name="consent_safety">Ride safely and be mindful of others</string>
+    <string name="consent_ride">AeroCam was built with care. Use it at your own risk.\n**Keep your eyes on the road.** Secure your camera before you ride. Stop somewhere safe before changing settings.\n**Your ride comes first.** Bugs can cause automatic recording to start or stop unexpectedly. Stay focused on your ride. Stop somewhere safe before checking the camera.\n**Respect bystanders’ privacy.** Check local rules before filming others or sharing videos in which they can be identified.</string>
+    <string name="consent_understand">I understand</string>
+    <string name="consent_gps">GPS streaming</string>
+    <string name="consent_sharing">Send precise position, elevation, movement and time by Bluetooth to the connected DJI camera for video overlays? AeroCam sends data only while the camera is recording video. Videos can reveal your route. Turning off in Settings stops future sharing. Existing files stay on the camera.</string>
+    <string name="consent_allow">Allow GPS sharing</string>
+    <string name="consent_withdraw_policy">Withdraw acceptance</string>
+    <string name="consent_withdraw_safety">Withdraw acknowledgement</string>
+    <string name="consent_off">Turn off and withdraw</string>
+    <string name="consent_keep_off">Keep GPS off</string>
+    <string name="consent_decline">Decline</string>
+    <string name="consent_required">Review the privacy policy and safety acknowledgement in Settings before enabling GPS.</string>
+    <string name="consent_next">GPS streaming will start with your next video.</string>
+    <string name="consent_failed">Couldn’t save your choice. Please try again.</string>
+</resources>

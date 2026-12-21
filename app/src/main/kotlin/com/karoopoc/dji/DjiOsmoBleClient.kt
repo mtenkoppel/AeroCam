@@ -19,6 +19,8 @@ import android.os.Build
 import android.os.Handler
 import android.os.Looper
 import android.os.SystemClock
+import com.karoopoc.consent.AeroCamConsent
+import com.karoopoc.consent.Notice
 import android.util.Log
 import java.nio.charset.StandardCharsets
 import java.time.ZonedDateTime
@@ -58,7 +60,12 @@ class DjiOsmoBleClient(
     private var lastCameraStatusLogAtMs = 0L
     private var lastCameraStatusKey: String? = null
     private var lastGpsTxLogAtMs = 0L
-    private var gpsStreaming = false
+    private val gps = RecordingGps()
+    internal var gpsSource: (((DjiGpsTelemetry, Long) -> Unit) -> (() -> Unit))? = null
+    private var closeSource: (() -> Unit)? = null
+    private var clipGeneration = 0L
+    private var gpsAt = -1L
+    private var cameraStatusAt: Long? = null
     private var latestGpsTelemetry: DjiGpsTelemetry? = null
     private var keepAwakeEnabled = false
     private var keepAwakeIntervalMs = DEFAULT_KEEP_AWAKE_INTERVAL_SECONDS * 1_000L
@@ -130,34 +137,6 @@ class DjiOsmoBleClient(
             beginKeepAwakeAttempt()
         }
     }
-    private val gpsPush = object : Runnable {
-        override fun run() {
-            if (!protocolConnected || !gpsStreaming) return
-            val telemetry = latestGpsTelemetry
-            if (telemetry == null) {
-                mainHandler.postDelayed(this, GPS_PUSH_INTERVAL_MS)
-                return
-            }
-
-            enqueueOperation(
-                label = LABEL_GPS,
-                priority = CommandPriority.TELEMETRY,
-                coalesceKey = LABEL_GPS,
-                steps = listOf(
-                    CommandStep(
-                        label = LABEL_GPS,
-                        cmdSet = DjiProtocol.CMD_SET_COMMON,
-                        cmdId = DjiProtocol.CMD_ID_GPS_DATA_PUSH,
-                        cmdType = DjiProtocol.CMD_NO_RESPONSE,
-                        payload = DjiProtocol.gpsPayload(telemetry),
-                        writeType = BluetoothGattCharacteristic.WRITE_TYPE_NO_RESPONSE,
-                    ),
-                ),
-            )
-
-            mainHandler.postDelayed(this, GPS_PUSH_INTERVAL_MS)
-        }
-    }
 
     fun hasKnownDevice(): Boolean {
         return prefs.getBoolean(KEY_PROTOCOL_CONNECTED_ONCE, false) &&
@@ -179,11 +158,6 @@ class DjiOsmoBleClient(
         if (active && reconnectEnabled && !isProtocolLinkFresh()) {
             scheduleReconnect("ride became active", FAST_RECONNECT_DELAY_MS)
         }
-    }
-
-    fun updateGpsTelemetry(telemetry: DjiGpsTelemetry) {
-        latestGpsTelemetry = telemetry
-        if (protocolConnected) startGpsStream()
     }
 
     fun knownDeviceSummary(): String {
@@ -706,22 +680,63 @@ class DjiOsmoBleClient(
         }, 900)
     }
 
-    private fun startGpsStream() {
-        if (gpsStreaming) return
-        gpsStreaming = true
-        Log.i(
-            TAG,
-            "DJI real GPS streaming started at 10Hz: DJI 0017 location, altitude and velocity fields",
-        )
+    private fun gpsAllowed() = isProtocolLinkFresh() && AeroCamConsent.accepted(appContext, Notice.GPS)
+
+    private fun gpsReady(now: Long) = latestRecording && gps.active && gps.fresh(now) &&
+        now - gpsAt in 0..RecordingGps.MAX_AGE_MS && gpsAllowed()
+
+    /** GPS never waits behind camera commands. Skip a busy tick instead of queuing coordinates. */
+    private val gpsPush = object : Runnable {
+        override fun run() {
+            val now = SystemClock.elapsedRealtime()
+            if (!gps.active || !gps.fresh(now) || !gpsAllowed()) {
+                invalidateGps()
+                return
+            }
+            val telemetry = latestGpsTelemetry
+            if (telemetry != null && !gpsReady(now)) latestGpsTelemetry = null
+            else if (telemetry != null && activeOperation == null && operationQueue.isEmpty() &&
+                !writeInProgress && writeQueue.isEmpty()) {
+                queueFrame(LABEL_GPS, DjiProtocol.CMD_SET_COMMON, DjiProtocol.CMD_ID_GPS_DATA_PUSH,
+                    DjiProtocol.CMD_NO_RESPONSE, DjiProtocol.gpsPayload(telemetry),
+                    BluetoothGattCharacteristic.WRITE_TYPE_NO_RESPONSE)
+            }
+            mainHandler.postDelayed(this, GPS_PUSH_INTERVAL_MS)
+        }
+    }
+
+    private fun gpsStatus(now: Long) {
+        gps.status(now, latestRecording, gpsAllowed())
+        if (!gps.active) {
+            clearGpsSample()
+            return
+        }
+        if (closeSource != null) return
+        val source = gpsSource ?: return
+        val generation = ++clipGeneration
+        closeSource = source { sample, at ->
+            val received = SystemClock.elapsedRealtime()
+            if (generation == clipGeneration && gps.active && gps.fresh(received) &&
+                received - at in 0..RecordingGps.MAX_AGE_MS && gpsAllowed()) {
+                latestGpsTelemetry = sample
+                gpsAt = at
+            }
+        }
         mainHandler.post(gpsPush)
     }
 
-    private fun stopGpsStream() {
-        if (!gpsStreaming) return
-        gpsStreaming = false
+    internal fun invalidateGps() {
+        gps.reset()
+        clearGpsSample()
+    }
+
+    private fun clearGpsSample() {
+        clipGeneration++
+        latestGpsTelemetry = null
+        gpsAt = -1L
         mainHandler.removeCallbacks(gpsPush)
-        operationQueue.removeAll { it.coalesceKey == LABEL_GPS }
-        Log.i(TAG, "DJI real GPS streaming stopped")
+        closeSource?.invoke()
+        closeSource = null
     }
 
     // Temporary Settings-only diagnostic controls. Pause lasts for this client session.
@@ -763,7 +778,7 @@ class DjiOsmoBleClient(
             pendingActionsAfterConnect.clear()
         }
         stopScan()
-        stopGpsStream()
+        invalidateGps()
         cancelKeepAwake()
         rideEvent("LINK_CLOSED", "automaticReconnect=${!clearReconnect}")
         mainHandler.removeCallbacks(livenessCheck)
@@ -948,7 +963,7 @@ class DjiOsmoBleClient(
                 } else if (newState == BluetoothProfile.STATE_DISCONNECTED) {
                     protocolConnected = false
                     rideEvent("LINK_DISCONNECTED", "gattStatus=$status")
-                    stopGpsStream()
+                    invalidateGps()
                     cancelKeepAwake()
                     latestRecording = false
                     photoState = PhotoCaptureState.IDLE
@@ -1163,7 +1178,7 @@ class DjiOsmoBleClient(
                 queueConnectionResponse(frame.seq)
                 mainHandler.postDelayed({ queryVersion() }, 250)
                 mainHandler.postDelayed({ subscribeCameraStatus() }, 500)
-                startGpsStream()
+                invalidateGps()
                 runPendingActionIfNeeded()
                 scheduleKeepAwakeIfNeeded(
                     delayMs = keepAwakeIntervalMs,
@@ -1246,6 +1261,8 @@ class DjiOsmoBleClient(
     private fun handleCameraStatus(frame: DjiProtocol.Frame) {
         val cameraStatus = DjiProtocol.parseCameraStatus(frame.payload)
         if (cameraStatus == null) {
+            cameraStatusAt = null
+            invalidateGps()
             Log.w(TAG, "DJI camera status payload too short length=${frame.payload.size}")
             return
         }
@@ -1257,6 +1274,10 @@ class DjiOsmoBleClient(
         latestRecording = cameraStatus.mode == CAMERA_MODE_VIDEO &&
             cameraStatus.status == CAMERA_STATUS_IN_PROGRESS
 
+        val receivedAt = SystemClock.elapsedRealtime()
+        cameraStatusAt = receivedAt
+        if (cameraStatus.mode == CAMERA_MODE_VIDEO || cameraStatus.mode == CAMERA_MODE_PHOTO) gpsStatus(receivedAt)
+        else invalidateGps()
         if (wasRecording != latestRecording) highlightFeedback = null
         val automaticFeedback = recordingOrigin.status(latestRecording, SystemClock.elapsedRealtime(), cameraStatus.recordTimeSeconds)
         if (automaticFeedback != null) {
@@ -1352,6 +1373,13 @@ class DjiOsmoBleClient(
         onComplete: (Boolean) -> Unit = {},
     ) {
         val frame = DjiProtocol.createFrame(cmdSet, cmdId, cmdType, payload, seq)
+        if (cmdSet == DjiProtocol.CMD_SET_COMMON && cmdId == DjiProtocol.CMD_ID_GPS_DATA_PUSH) {
+            if (label == LABEL_GPS && gpsReady(SystemClock.elapsedRealtime()) && !writeInProgress && writeQueue.isEmpty()) {
+                writeQueue.addLast(PendingWrite(label, frame, writeType, onComplete))
+                drainWriteQueue()
+            }
+            return
+        }
         mainHandler.post {
             if (diagnosticConnectionPaused) return@post
             if (keepAwakeToken != null && !validKeepAwakeToken(keepAwakeToken)) return@post
@@ -1511,6 +1539,7 @@ class DjiOsmoBleClient(
         }
 
         if (pending.label == LABEL_GPS) {
+            if (!gpsReady(SystemClock.elapsedRealtime())) return
             val now = SystemClock.elapsedRealtime()
             if (now - lastGpsTxLogAtMs >= GPS_TX_LOG_INTERVAL_MS) {
                 lastGpsTxLogAtMs = now
@@ -1831,6 +1860,8 @@ class DjiOsmoBleClient(
             keepAwakeIntervalSeconds = (keepAwakeIntervalMs / 1_000L).toInt(),
             displayOff = displayOff,
             recording = recording,
+            recordingStatusAt = cameraStatusAt,
+            gpsForClip = gps.active,
             recordingDurationSeconds = recordingDurationSeconds,
             remainingCapacityMb = remainingCapacityMb,
             remainingRecordingSeconds = remainingRecordingSeconds,
@@ -2081,4 +2112,10 @@ data class DjiCameraState(
     val highlightFeedback: String? = null,
     val photoState: PhotoCaptureState = PhotoCaptureState.IDLE,
     val lastMessage: String = "Starting DJI camera controller",
-)
+    val recordingStatusAt: Long? = null,
+    val gpsForClip: Boolean = false,
+) {
+    fun confirmedRecording(now: Long = SystemClock.elapsedRealtime()) =
+        connection == CameraConnectionState.CONNECTED && recording &&
+            recordingStatusAt?.let { now - it in 0..RecordingGps.MAX_AGE_MS } == true
+}

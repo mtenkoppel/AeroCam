@@ -10,14 +10,11 @@ import io.hammerhead.karooext.KarooSystemService
 import io.hammerhead.karooext.models.DataType
 import io.hammerhead.karooext.models.InRideAlert
 import io.hammerhead.karooext.models.Lap
-import io.hammerhead.karooext.models.OnLocationChanged
 import io.hammerhead.karooext.models.OnNavigationState
 import io.hammerhead.karooext.models.OnStreamState
 import io.hammerhead.karooext.models.RideState
 import io.hammerhead.karooext.models.StreamState
 import io.hammerhead.karooext.models.UserProfile
-import kotlin.math.cos
-import kotlin.math.sin
 
 class DjiKarooIntegration(
     context: Context,
@@ -39,12 +36,7 @@ class DjiKarooIntegration(
     private var rideState: RideState = RideState.Idle
     private var latestCameraState = DjiCameraState()
     private val connectionNotification = CameraConnectionNotificationPolicy()
-    private var latestLocation: OnLocationChanged? = null
     private var latestSpeedMetersPerSecond: Double? = null
-    private var latestElevationMeters: Double? = null
-    private var previousElevationMeters: Double? = null
-    private var previousElevationAtMs: Long? = null
-    private var verticalSpeedDownMetersPerSecond = 0.0
     private var latestDistanceMeters: Double? = null
     private var latestGradePercent: Double? = null
     private var climbs: List<OnNavigationState.NavigationState.Climb> = emptyList()
@@ -81,10 +73,6 @@ class DjiKarooIntegration(
         karooSystem.addConsumer<RideState>(onEvent = { next -> automationHandler.post { onRideState(next) } })
         karooSystem.addConsumer<Lap>(onEvent = ::onLap)
         karooSystem.addConsumer<UserProfile> { _ -> }
-        karooSystem.addConsumer<OnLocationChanged> { location ->
-            latestLocation = location
-            publishGpsTelemetry()
-        }
         karooSystem.addConsumer<OnNavigationState> { event ->
             climbs = when (val navigation = event.state) {
                 is OnNavigationState.NavigationState.NavigatingRoute -> navigation.climbs
@@ -99,11 +87,6 @@ class DjiKarooIntegration(
         consumeStream(DataType.Type.HEART_RATE, DataType.Field.HEART_RATE, ::onHeartRate)
         consumeStream(DataType.Type.ELEVATION_GRADE, DataType.Field.ELEVATION_GRADE, ::onGrade)
         consumeStream(DataType.Type.DISTANCE, DataType.Field.DISTANCE, ::onDistance)
-        consumeStream(
-            DataType.Type.PRESSURE_ELEVATION_CORRECTION,
-            DataType.Field.PRESSURE_ELEVATION,
-            ::onElevation,
-        )
     }
 
     fun stop() {
@@ -241,7 +224,6 @@ class DjiKarooIntegration(
         if (!settings.autoHighlightsEnabled) {
             speedWasAbove = false
             checkGradientTriggers()
-            publishGpsTelemetry()
             return
         }
         val threshold = settings.maxSpeedKph.toDouble()
@@ -250,7 +232,6 @@ class DjiKarooIntegration(
         }
         speedWasAbove = if (speedWasAbove) ThresholdPolicy.remainsAbove(kph, threshold, 3.0) else kph >= threshold
         checkGradientTriggers()
-        publishGpsTelemetry()
     }
 
     private fun onHeartRate(heartRate: Double) {
@@ -306,42 +287,6 @@ class DjiKarooIntegration(
                 requestHighlight(appContext.getString(R.string.highlight_climb_feedback), cooldownExempt = true)
             }
         }
-    }
-
-    private fun onElevation(elevationMeters: Double) {
-        val now = SystemClock.elapsedRealtime()
-        val previous = previousElevationMeters
-        val previousAt = previousElevationAtMs
-        if (previous != null && previousAt != null && now > previousAt) {
-            val seconds = (now - previousAt) / 1_000.0
-            verticalSpeedDownMetersPerSecond = -((elevationMeters - previous) / seconds)
-        }
-        previousElevationMeters = elevationMeters
-        previousElevationAtMs = now
-        latestElevationMeters = elevationMeters
-        publishGpsTelemetry()
-    }
-
-    private fun publishGpsTelemetry() {
-        val location = latestLocation ?: return
-        val speed = latestSpeedMetersPerSecond ?: 0.0
-        val heading = location.orientation
-        val radians = Math.toRadians(heading ?: 0.0)
-        DjiCameraController.updateGpsTelemetry(
-            appContext,
-            DjiGpsTelemetry(
-                latitude = location.lat,
-                longitude = location.lng,
-                altitudeMeters = latestElevationMeters ?: 0.0,
-                speedNorthMetersPerSecond = if (heading == null) 0.0 else speed * cos(radians),
-                speedEastMetersPerSecond = if (heading == null) 0.0 else speed * sin(radians),
-                speedDownMetersPerSecond = verticalSpeedDownMetersPerSecond,
-                horizontalAccuracyMeters = 10.0,
-                verticalAccuracyMeters = 10.0,
-                speedAccuracyMetersPerSecond = 1.0,
-                satelliteCount = 10,
-            ),
-        )
     }
 
     private fun requestHighlight(reason: String, cooldownExempt: Boolean = false) {

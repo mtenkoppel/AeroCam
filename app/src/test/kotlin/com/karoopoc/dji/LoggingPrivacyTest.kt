@@ -4,6 +4,9 @@ import android.bluetooth.BluetoothAdapter
 import android.bluetooth.BluetoothGattCallback
 import android.bluetooth.BluetoothGattCharacteristic
 import android.os.Looper
+import android.os.SystemClock
+import com.karoopoc.consent.AeroCamConsent
+import com.karoopoc.consent.Notice
 import android.util.Log
 import org.junit.Assert.*
 import org.junit.Before
@@ -70,14 +73,28 @@ class LoggingPrivacyTest {
             BluetoothGattCharacteristic.PROPERTY_WRITE, BluetoothGattCharacteristic.PERMISSION_WRITE,
         ))
         field("lastGpsTxLogAtMs").setLong(client, -10_000)
-        val gps = DjiProtocol.gpsPayload(DjiGpsTelemetry(12.3456789, 98.7654321, 123.0,
-            1.0, 2.0, 0.0, 10.0, 10.0, 1.0, 10))
+        val sample = DjiGpsTelemetry(12.3456789, 98.7654321, 123.0,
+            1.0, 2.0, 0.0, 10.0, 10.0, 1.0, 10)
+        val gps = DjiProtocol.gpsPayload(sample)
         val pairing = DjiProtocol.connectionRequestPayload(byteArrayOf(91, 82, 73, 64, 55, 46), 1, 8765)
+        Notice.entries.forEach { assertTrue(AeroCamConsent.decide(context, it, true)) }
+        field("protocolConnected").setBoolean(client, true)
+        field("lastCameraRxAtMs").setLong(client, SystemClock.elapsedRealtime())
+        client.gpsSource = { deliver ->
+            deliver(sample, SystemClock.elapsedRealtime())
+            val close: () -> Unit = {}
+            close
+        }
         ShadowLog.clear()
         try {
             for ((label, cmd, payload) in listOf(Triple("real GPS data push", 0x17, gps), Triple("connection request", 0x19, pairing))) {
                 field("writeInProgress").setBoolean(client, false)
-                invoke("queueFrame", label, 0, cmd, 0, payload,
+                if (cmd == 0x17) {
+                    for (state in listOf(0, 3)) {
+                        val status = ByteArray(38).apply { this[0] = 1; this[1] = state.toByte() }
+                        invoke("handleCameraStatus", DjiProtocol.Frame(byteArrayOf(), 0, 1, 0x1d, 2, status))
+                    }
+                } else invoke("queueFrame", label, 0, cmd, 0, payload,
                     BluetoothGattCharacteristic.WRITE_TYPE_DEFAULT, 9, null, null, { _: Boolean -> })
                 shadowOf(Looper.getMainLooper()).idle()
                 assertTrue(logs().contains("DJI TX $label"))
@@ -85,6 +102,8 @@ class LoggingPrivacyTest {
             }
             assertAbsent("12.3456789", "98.7654321", "02:11:22:33:44:55", "8765")
         } finally {
+            client.invalidateGps()
+            AeroCamConsent.revokeAll(context)
             gatt.close()
         }
     }

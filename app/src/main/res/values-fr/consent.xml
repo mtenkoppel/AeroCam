@@ -1,0 +1,19 @@
+<resources>
+    <string name="consent_privacy">Politique de confidentialité</string>
+    <string name="consent_policy">AeroCam contrôle votre caméra via Bluetooth Low Energy (BLE). Aucune donnée d’utilisation ou de sortie n’est envoyée au développeur.\n\n**Sur votre Karoo**\nAeroCam enregistre vos réglages, votre progression, vos choix et les données de jumelage pour la reconnexion automatique. Oublier la caméra efface le jumelage. Effacer les données de l’application supprime vos réglages et vos choix.\n\n**Automatisation**\nLes mesures en direct, comme la vitesse ou la fréquence cardiaque, peuvent déclencher vos actions. AeroCam ne conserve pas d’historique de ces mesures.\n\n**GPS facultatif**\nVous pouvez envoyer les données GPS à la caméra pendant la vidéo et arrêter à tout moment. Les vidéos existantes peuvent conserver votre position.</string>
+    <string name="consent_accept">Accepter la politique de confidentialité</string>
+    <string name="consent_safety">Roulez prudemment et respectez les autres</string>
+    <string name="consent_ride">AeroCam a été conçu avec soin. Vous l’utilisez à vos risques et périls.\n**Regardez la route.** Fixez la caméra avant de partir. Arrêtez-vous en lieu sûr avant de modifier les réglages.\n**Votre sécurité passe avant tout.** Un bug peut lancer ou arrêter un enregistrement automatique à l’improviste. Restez concentré et arrêtez-vous en lieu sûr avant de vérifier la caméra.\n**Respectez la vie privée des passants.** Vérifiez les règles locales avant de filmer des personnes ou de partager des vidéos où elles sont reconnaissables.</string>
+    <string name="consent_understand">J’ai compris</string>
+    <string name="consent_gps">Transmission GPS</string>
+    <string name="consent_sharing">Envoyer par Bluetooth la position précise, l’altitude, les mouvements et l’heure à la caméra DJI pour les incrustations vidéo ? L’envoi se limite à l’enregistrement vidéo. Les vidéos peuvent révéler votre trajet. Désactivez l’envoi dans les réglages. Les fichiers restent sur la caméra.</string>
+    <string name="consent_allow">Autoriser le partage GPS</string>
+    <string name="consent_withdraw_policy">Retirer mon acceptation</string>
+    <string name="consent_withdraw_safety">Retirer ma confirmation</string>
+    <string name="consent_off">Désactiver et retirer</string>
+    <string name="consent_keep_off">Laisser le GPS désactivé</string>
+    <string name="consent_decline">Refuser</string>
+    <string name="consent_required">Consultez d’abord la confidentialité et la sécurité dans les réglages.</string>
+    <string name="consent_next">La transmission GPS commencera à la prochaine vidéo.</string>
+    <string name="consent_failed">Impossible d’enregistrer votre choix. Réessayez.</string>
+</resources>
